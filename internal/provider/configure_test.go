@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"testing"
 
 	"github.com/AdrianSilaghi/terraform-provider-danubedata/internal/client"
@@ -63,6 +64,48 @@ func TestConfigureProjectScope(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// Aliased provider blocks are separate Configure calls. Each client must keep its
+// own project, and a block without team_id must send no X-Team-Id header at all.
+func TestConfigureAliasesKeepTheirOwnProject(t *testing.T) {
+	t.Setenv("DANUBEDATA_TEAM_ID", "")
+	var headers []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		headers = append(headers, fmt.Sprintf("%q", r.Header["X-Team-Id"]))
+		fmt.Fprint(w, `{"data":[],"pagination":{"last_page":1}}`)
+	}))
+	defer server.Close()
+
+	// One provider value configured three times, so the provider itself must hold no project.
+	p := New("alias-test")()
+	var schema provider.SchemaResponse
+	p.Schema(context.Background(), provider.SchemaRequest{}, &schema)
+	typ := schema.Schema.Type().TerraformType(context.Background()).(tftypes.Object)
+	configure := func(team interface{}) *client.Client {
+		raw := tftypes.NewValue(typ, map[string]tftypes.Value{
+			"base_url":  tftypes.NewValue(tftypes.String, server.URL),
+			"api_token": tftypes.NewValue(tftypes.String, "fake-token"),
+			"team_id":   tftypes.NewValue(tftypes.Number, team),
+		})
+		var resp provider.ConfigureResponse
+		p.Configure(context.Background(), provider.ConfigureRequest{Config: tfsdk.Config{Raw: raw, Schema: schema.Schema}}, &resp)
+		if resp.Diagnostics.HasError() {
+			t.Fatalf("diagnostics = %v", resp.Diagnostics)
+		}
+		return resp.ResourceData.(*client.Client)
+	}
+	production, staging, unpinned := configure(int64(7)), configure(int64(9)), configure(nil)
+
+	// Interleaved, so a client that shared state with another would show it.
+	for _, c := range []*client.Client{production, staging, unpinned, production} {
+		if _, err := c.ListSshKeys(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if want := []string{`["7"]`, `["9"]`, `[]`, `["7"]`}; !reflect.DeepEqual(headers, want) {
+		t.Fatalf("X-Team-Id values per request = %v, want %v", headers, want)
 	}
 }
 

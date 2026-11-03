@@ -60,19 +60,8 @@ Then configure the provider without credentials:
 provider "danubedata" {}
 ```
 
-Pin the project for an account-wide token with `team_id`, or set
-`DANUBEDATA_TEAM_ID` to its positive integer ID:
-
-```hcl
-provider "danubedata" {
-  team_id = 123
-}
-```
-
-The provider sends this ID in `X-Team-Id` on every request. A token locked to a
-project can only address that project. Without an explicit ID, the API uses the
-token's project, or the account's current project for an account-wide token.
-SSH keys belong to the user and are shared across their projects.
+With an account-wide token, also pin the project with `team_id` or
+`DANUBEDATA_TEAM_ID`. See [Selecting a project](#selecting-a-project).
 
 ### Provider Configuration
 
@@ -84,13 +73,88 @@ provider "danubedata" {
 }
 ```
 
+## Selecting a project
+
+Every resource belongs to one project, and one provider block acts on one
+project. Set `team_id` to the project's numeric ID, or export
+`DANUBEDATA_TEAM_ID`, to say which one:
+
+```hcl
+provider "danubedata" {
+  team_id = 123
+}
+```
+
+The provider sends the ID in the `X-Team-Id` header of every request. If you
+leave it out, the API chooses: a token locked to one project acts on that
+project, and an account-wide token acts on the account's current project, the
+one last selected in the console. A locked token cannot act on any other
+project, so a different `team_id` is refused with `403 Forbidden`.
+
+**Why set it.** Without `team_id`, an account-wide token follows the console:
+new resources are created in whichever project was selected last, and the
+listing data sources show that project's resources. From 2026-11-19, when
+project roles are enforced, a request acts on one project only, and a resource
+that belongs to any other project answers `404 Not Found`. Terraform reads that
+as a resource deleted outside Terraform: it drops the resource from state and
+plans to create it again. Applying that plan makes a second copy, while the
+original keeps running, and keeps being billed, in the other project.
+
+**Several projects.** One provider block cannot switch projects. Declare one
+block per project with `alias`, and name it with `provider` on every resource
+and data source of that project. Reaching more than one project needs an
+account-wide token; each block reads it from `DANUBEDATA_API_TOKEN` unless you
+set `api_token`.
+
+```hcl
+provider "danubedata" {
+  alias   = "production"
+  team_id = 123
+}
+
+provider "danubedata" {
+  alias   = "staging"
+  team_id = 456
+}
+
+resource "danubedata_database" "production" {
+  provider         = danubedata.production
+  name             = "app-database"
+  engine           = "postgresql"
+  version          = "16"
+  resource_profile = "small"
+  datacenter       = "fsn1"
+}
+
+resource "danubedata_database" "staging" {
+  provider         = danubedata.staging
+  name             = "app-database"
+  engine           = "postgresql"
+  version          = "16"
+  resource_profile = "small"
+  datacenter       = "fsn1"
+}
+```
+
+**Finding a project ID.** `GET /api/v1/user/teams` lists your projects with
+their IDs. Without an `X-Team-Id` header, its `current_team_id` is the project
+an unpinned provider would act on:
+
+```bash
+curl -H "Authorization: Bearer $DANUBEDATA_API_TOKEN" https://danubedata.ro/api/v1/user/teams
+```
+
+SSH keys belong to the user, not to a project, so every project shares them.
+The header is described in
+[Selecting a project with an account-wide token](https://docs.danubedata.ro/api-authentication#selecting-a-project-with-an-account-wide-token).
+
 ## Schema
 
 ### Optional
 
 - `api_token` (String, Sensitive) - API token for DanubeData authentication. Can also be set via `DANUBEDATA_API_TOKEN` environment variable.
 - `base_url` (String) - Base URL for the DanubeData API. Defaults to `https://danubedata.ro/api/v1`. Can also be set via `DANUBEDATA_BASE_URL` environment variable.
-- `team_id` (Number) - Positive integer project ID. Can also be set via `DANUBEDATA_TEAM_ID`. Explicit configuration takes precedence over the environment variable.
+- `team_id` (Number) - Positive integer project ID, sent as `X-Team-Id` on every request. Can also be set via `DANUBEDATA_TEAM_ID`. Explicit configuration takes precedence over the environment variable. If unset, the API uses the token's project, or the account's current project. See [Selecting a project](#selecting-a-project).
 
 ## Resources
 

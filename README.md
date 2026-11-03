@@ -55,6 +55,10 @@ provider "danubedata" {
 }
 ```
 
+One provider block acts on one project. To manage several projects, declare an
+aliased provider block for each; see
+[Selecting a project](docs/index.md#selecting-a-project).
+
 ### Provider Configuration
 
 ```hcl
