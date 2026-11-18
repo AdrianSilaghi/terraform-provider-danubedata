@@ -11,6 +11,7 @@ import (
 	"github.com/AdrianSilaghi/terraform-provider-danubedata/internal/client"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -145,12 +146,13 @@ func (r *CacheResource) Schema(ctx context.Context, req resource.SchemaRequest, 
 				Validators:    []validator.String{stringvalidator.OneOf("standard", "10g")},
 			},
 			"configuration": schema.MapAttribute{
-				Description: "Engine settings that override unlocked parameter group settings. Values are sent as strings; the API does not return this field, so external changes cannot be detected on refresh.",
+				Description: "Engine settings that override unlocked parameter group settings. Refresh and import read the public engine settings. Other configured keys are retained in state.",
 				Optional:    true,
 				ElementType: types.StringType,
 			},
 			"automated_snapshots_enabled": schema.BoolAttribute{
-				Description: "Enable or disable automated snapshots. The API does not return this setting, so external changes cannot be detected on refresh.",
+				Description: "Enable or disable automated snapshots.",
+				Computed:    true,
 				Optional:    true,
 			},
 			"endpoint": schema.StringAttribute{
@@ -314,6 +316,7 @@ func (r *CacheResource) Create(ctx context.Context, req resource.CreateRequest, 
 		return
 	}
 
+	requestedSnapshots := data.AutomatedSnapshotsEnabled
 	r.mapCacheToState(cache, &data)
 	r.fetchCacheConnectionInfo(ctx, cache.ID, &data)
 
@@ -332,12 +335,18 @@ func (r *CacheResource) Create(ctx context.Context, req resource.CreateRequest, 
 		}
 	}
 
-	if !data.AutomatedSnapshotsEnabled.IsNull() && !data.AutomatedSnapshotsEnabled.IsUnknown() {
-		enabled := data.AutomatedSnapshotsEnabled.ValueBool()
-		if _, err := r.client.UpdateCache(ctx, cache.ID, client.UpdateCacheRequest{AutomatedSnapshotsEnabled: &enabled}); err != nil {
+	if !requestedSnapshots.IsNull() && !requestedSnapshots.IsUnknown() && (cache.AutomatedSnapshotsEnabled == nil || requestedSnapshots.ValueBool() != *cache.AutomatedSnapshotsEnabled) {
+		enabled := requestedSnapshots.ValueBool()
+		updated, err := r.client.UpdateCache(ctx, cache.ID, client.UpdateCacheRequest{AutomatedSnapshotsEnabled: &enabled})
+		if err != nil {
 			resp.Diagnostics.AddError("Failed to configure automated cache snapshots", err.Error())
 			return
 		}
+		data.AutomatedSnapshotsEnabled = requestedSnapshots
+		if updated.AutomatedSnapshotsEnabled != nil {
+			data.AutomatedSnapshotsEnabled = types.BoolPointerValue(updated.AutomatedSnapshotsEnabled)
+		}
+		resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 	}
 }
 
@@ -426,7 +435,7 @@ func (r *CacheResource) Update(ctx context.Context, req resource.UpdateRequest, 
 		updateReq.Configuration = &config
 		hasChanges = true
 	}
-	if !data.AutomatedSnapshotsEnabled.Equal(state.AutomatedSnapshotsEnabled) && !data.AutomatedSnapshotsEnabled.IsNull() {
+	if !data.AutomatedSnapshotsEnabled.Equal(state.AutomatedSnapshotsEnabled) && !data.AutomatedSnapshotsEnabled.IsNull() && !data.AutomatedSnapshotsEnabled.IsUnknown() {
 		enabled := data.AutomatedSnapshotsEnabled.ValueBool()
 		updateReq.AutomatedSnapshotsEnabled = &enabled
 		hasChanges = true
@@ -510,76 +519,7 @@ func (r *CacheResource) Delete(ctx context.Context, req resource.DeleteRequest, 
 		"id": cacheID,
 	})
 
-	// Check current status - cache must be stopped before deletion
-	cache, err := r.client.GetCache(ctx, cacheID)
-	if err != nil {
-		if client.IsNotFound(err) {
-			return
-		}
-		resp.Diagnostics.AddError("Failed to get cache instance status", err.Error())
-		return
-	}
-
-	status := strings.ToLower(cache.Status)
-
-	// If cache is in a transitional state (pending, provisioning, restoring),
-	// wait for it to reach a stable state before attempting to stop/delete
-	if status == "pending" || status == "provisioning" || status == "restoring" {
-		tflog.Info(ctx, "Waiting for cache to reach stable state before deletion", map[string]interface{}{
-			"id":     cacheID,
-			"status": cache.Status,
-		})
-
-		err = r.client.WaitForCacheStatus(ctx, cacheID, "running", deleteTimeout)
-		if err != nil {
-			// If we timeout waiting for running, check if it went to error state
-			cache, getErr := r.client.GetCache(ctx, cacheID)
-			if getErr != nil {
-				if client.IsNotFound(getErr) {
-					return
-				}
-				resp.Diagnostics.AddError("Failed to get cache status", getErr.Error())
-				return
-			}
-			status = strings.ToLower(cache.Status)
-			if status != "error" && status != "stopped" {
-				resp.Diagnostics.AddError(
-					"Cache instance failed to reach stable state",
-					fmt.Sprintf("Cache %s is in state %s, cannot delete", cacheID, cache.Status),
-				)
-				return
-			}
-		} else {
-			status = "running"
-		}
-	}
-
-	// Stop the cache if it's not already stopped
-	if status != "stopped" && status != "deleted" && status != "error" {
-		tflog.Info(ctx, "Stopping cache before deletion", map[string]interface{}{
-			"id":     cacheID,
-			"status": status,
-		})
-
-		err = r.client.StopCache(ctx, cacheID)
-		if err != nil {
-			resp.Diagnostics.AddError("Failed to stop cache instance before deletion", err.Error())
-			return
-		}
-
-		// Wait for cache to be stopped
-		err = r.client.WaitForCacheStatus(ctx, cacheID, "stopped", deleteTimeout)
-		if err != nil {
-			resp.Diagnostics.AddError(
-				"Cache instance failed to stop",
-				fmt.Sprintf("Cache %s did not stop within the timeout: %s", cacheID, err),
-			)
-			return
-		}
-	}
-
-	// Now delete the cache
-	err = r.client.DeleteCache(ctx, cacheID)
+	err := deleteInstance(ctx, cacheID, "Cache instance", r.client.DeleteCache, r.client.GetCacheStatus, r.client.StopCache, r.client.WaitForCacheStatus, deleteTimeout)
 	if err != nil {
 		if client.IsNotFound(err) {
 			return
@@ -652,8 +592,28 @@ func (r *CacheResource) mapCacheToState(cache *client.CacheInstance, data *Cache
 		data.DeployedAt = types.StringNull()
 	}
 
-	if cache.ParameterGroupID != nil && *cache.ParameterGroupID != "" {
-		data.ParameterGroupID = types.StringValue(*cache.ParameterGroupID)
+	if cache.ParameterGroupID != nil {
+		data.ParameterGroupID = types.StringValue(cache.ParameterGroupID.String())
+	} else if cache.ReadableConfigurationKeys != nil {
+		data.ParameterGroupID = types.StringNull()
+	}
+	if cache.AutomatedSnapshotsEnabled != nil || data.AutomatedSnapshotsEnabled.IsUnknown() {
+		data.AutomatedSnapshotsEnabled = types.BoolPointerValue(cache.AutomatedSnapshotsEnabled)
+	}
+	if cache.ReadableConfigurationKeys != nil {
+		overrides := make(map[string]attr.Value)
+		for key, value := range data.Configuration.Elements() {
+			overrides[key] = value
+		}
+		for _, key := range cache.ReadableConfigurationKeys {
+			delete(overrides, key)
+			if value, ok := cache.Configuration[key]; ok {
+				overrides[key] = types.StringValue(value)
+			}
+		}
+		if len(overrides) > 0 || !data.Configuration.IsNull() {
+			data.Configuration = types.MapValueMust(types.StringType, overrides)
+		}
 	}
 }
 

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Manage Kafka queues, SCRAM users and ACLs, and schema registry settings. Queue resources also support RabbitMQ.
+- Manage Kubernetes clusters and pools, managed apps, floating IPs, VPS volumes, firewall attachments, MySQL high availability, serverless schedules and volumes, bucket policies, project settings, registry credentials, uptime checks and alert rules.
+- Use the published provider with OpenTofu or Terraform through the explicit Terraform Registry address.
+- Deploy the companion DanubeData API before releasing this provider. It exposes pool and firewall membership, MySQL HA, notification identity, cache and database overrides, and VPS settings. It also accepts the automated snapshot preference when creating a VPS.
+
 ## [0.4.0] - 2026-10-21
 
 ### Breaking changes

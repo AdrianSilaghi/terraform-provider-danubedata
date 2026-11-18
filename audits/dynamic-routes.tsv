@@ -1,0 +1,55 @@
+method	path	client_method	request_struct
+GET	/queue	ListQueues
+POST	/queue	CreateQueue	QueueCreate
+GET	/queue/{}	GetQueue
+PUT	/queue/{}	UpdateQueue	QueueUpdate
+DELETE	/queue/{}	DeleteQueue
+GET	/queue/{}/kafka-users	ListKafkaUsers
+POST	/queue/{}/kafka-users	CreateKafkaUser
+PUT	/queue/{}/kafka-users/{}	UpdateKafkaUser
+DELETE	/queue/{}/kafka-users/{}	DeleteKafkaUser
+GET	/queue/{}/schema-registry	GetKafkaSchemaRegistry
+POST	/queue/{}/schema-registry	EnableKafkaSchemaRegistry
+DELETE	/queue/{}/schema-registry	DisableKafkaSchemaRegistry
+GET	/uptime-checks/{}	GetMonitoring
+POST	/uptime-checks	CreateMonitoring
+PUT	/uptime-checks/{}	UpdateMonitoring
+DELETE	/uptime-checks/{}	DeleteMonitoring
+PATCH	/uptime-checks/{}/toggle	SetMonitoringEnabled
+GET	/resource-alerts/rules/{}	GetMonitoring
+POST	/resource-alerts/rules	CreateMonitoring
+PUT	/resource-alerts/rules/{}	UpdateMonitoring
+DELETE	/resource-alerts/rules/{}	DeleteMonitoring
+PATCH	/resource-alerts/rules/{}/enabled	SetMonitoringEnabled
+POST	/kubernetes/{}/pools	ChangeKubernetesPool
+DELETE	/kubernetes/{}/pools/{}	ChangeKubernetesPool
+POST	/kubernetes/{}/scale	ChangeKubernetesPool
+GET	/vps/{}/volumes/{}	ReadVpsVolume
+POST	/vps/{}/volumes	CreateVpsVolume
+PUT	/vps/{}/volumes/{}	ResizeVpsVolume
+DELETE	/vps/{}/volumes/{}	DeleteVpsVolume
+GET	/storage/buckets/{}/policy	BucketPolicy
+PUT	/storage/buckets/{}/policy	BucketPolicy
+POST	/apps	CreateManagedApp	ManagedAppCreate
+GET	/apps/{}	GetManagedApp
+PUT	/apps/{}	UpdateManagedApp
+POST	/projects	CreateProject
+GET	/projects/{}	GetProject
+PATCH	/projects/{}	RenameProject
+GET	/floating-ips/{}	GetFloatingIP
+POST	/floating-ips	ReserveFloatingIP
+PUT	/floating-ips/{}	UpdateFloatingIP
+DELETE	/floating-ips/{}	ReleaseFloatingIP
+POST	/floating-ips/{}/assign	AssignFloatingIP
+POST	/floating-ips/{}/unassign	AssignFloatingIP
+POST	/serverless/{}/schedules	CreateServerlessSchedule	ServerlessScheduleSettings
+GET	/serverless/{}/schedules/{}	GetServerlessSchedule
+PUT	/serverless/{}/schedules/{}	UpdateServerlessSchedule	ServerlessScheduleSettings
+DELETE	/serverless/{}/schedules/{}	DeleteServerlessSchedule
+POST	/serverless/{}/volumes	CreateServerlessVolume
+GET	/serverless/{}/volumes/{}	GetServerlessVolume
+PUT	/serverless/{}/volumes/{}	GrowServerlessVolume
+DELETE	/serverless/{}/volumes/{}	DeleteServerlessVolume
+POST	/serverless/{}/volume-backups	CreateServerlessVolumeBackup
+GET	/serverless/{}/volume-backups/{}	GetServerlessVolumeBackup
+DELETE	/serverless/{}/volume-backups/{}	DeleteServerlessVolumeBackup

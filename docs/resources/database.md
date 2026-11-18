@@ -94,7 +94,7 @@ Limits in the dashboard.
   configuration. Must be a positive numeric ID matching the instance's engine
   and version. Removing it sends `null` to the API.
 * `configuration` - Map of engine settings (string values) that override
-  unlocked settings from the parameter group. An empty map clears overrides.
+  unlocked settings from the parameter group. The API replaces the complete override map on update. Include any write-only overrides you need to keep, particularly when importing an existing database. An empty map clears overrides.
 * `network_tier` - `standard` (default) or `10g`. The 10 Gb tier requires
   account enrollment and location availability. Changing it replaces the
   instance.
@@ -155,10 +155,11 @@ terraform import danubedata_database.example 9f8c2d14-3b7a-4e51-9c6d-2a1f8e0b7c3
 - Storage can only be grown, never shrunk.
 - Changing `resource_profile` resizes in place; changing `engine`, `name`,
   `database_name`, `version`, `network_tier` or `datacenter` replaces the instance.
-- The API does not return `configuration`, `parameter_group_id` or
-  `automated_snapshots_enabled`; Terraform retains their configured values and
-  cannot detect changes made outside Terraform. Imported instances have these
-  fields unset until you configure them.
+- Refresh and import report the assigned parameter group, the effective automated backup switch and public per-instance overrides. The API lists observable setting names in `readable_configuration_keys`. Values outside that list stay in state only when explicitly managed. Older API versions retain previously configured values on refresh.
 - Pin the project with provider `team_id` or `DANUBEDATA_TEAM_ID`. Otherwise,
   a project-locked token uses its project and an account-wide token uses the
   account's current project. Confirm the selected project before applying.
+
+## Deletion
+
+A running database can be deleted directly. Destroy requires `database:delete` and project permission to delete the instance. If a kept backup is in progress, wait for it to finish and retry.

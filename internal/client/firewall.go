@@ -7,17 +7,18 @@ import (
 
 // Firewall represents a firewall from the API
 type Firewall struct {
-	ID            string         `json:"id"`
-	Name          string         `json:"name"`
-	Description   string         `json:"description"`
-	Status        string         `json:"status"`
-	IsDefault     string         `json:"is_default"`
-	IsSystem      bool           `json:"is_system"`
-	DefaultAction string         `json:"default_action"`
-	Rules         []FirewallRule `json:"rules"`
-	CreatedAt     string         `json:"created_at"`
-	UpdatedAt     string         `json:"updated_at"`
-	TeamID        int            `json:"team_id"`
+	AttachedInstances *[]FirewallSourceInstance `json:"attached_instances"`
+	ID                string                    `json:"id"`
+	Name              string                    `json:"name"`
+	Description       string                    `json:"description"`
+	Status            string                    `json:"status"`
+	IsDefault         string                    `json:"is_default"`
+	IsSystem          bool                      `json:"is_system"`
+	DefaultAction     string                    `json:"default_action"`
+	Rules             []FirewallRule            `json:"rules"`
+	CreatedAt         string                    `json:"created_at"`
+	UpdatedAt         string                    `json:"updated_at"`
+	TeamID            int                       `json:"team_id"`
 }
 
 // FirewallRule represents a firewall rule

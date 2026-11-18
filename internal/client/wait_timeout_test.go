@@ -11,7 +11,7 @@ import (
 // A resource timeout must not wait for the next five- or ten-second poll tick.
 func TestWaitersHonorShortTimeout(t *testing.T) {
 	server := newTestServer(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`{"status":"creating","instance":{"status":"creating"},"container":{"status":"creating"},"bucket":{"status":"creating"},"data":[{"id":1,"status":"creating"}],"replicas":[{"replica_index":1,"status":"creating"}],"pagination":{"last_page":1}}`))
+		_, _ = w.Write([]byte(`{"status":"creating","instance":{"id":"id","status":"creating"},"container":{"id":"id","status":"creating"},"bucket":{"status":"creating"},"data":[{"id":1,"status":"creating"}],"replicas":[{"replica_index":1,"status":"creating"}],"pagination":{"last_page":1}}`))
 	})
 	defer server.Close()
 	c := newTestClient(server)
@@ -123,7 +123,7 @@ func TestReplicaWaiterChecksReadyImmediately(t *testing.T) {
 
 func TestStatusWaitersReportInitialFailure(t *testing.T) {
 	server := newTestServer(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`{"status":"error","instance":{"status":"error"},"container":{"status":"error"},"bucket":{"status":"error"}}`))
+		_, _ = w.Write([]byte(`{"status":"error","instance":{"id":"id","status":"error"},"container":{"id":"id","status":"error"},"bucket":{"status":"error"}}`))
 	})
 	defer server.Close()
 	c := newTestClient(server)

@@ -1,0 +1,155 @@
+operation	disposition	details
+POST /account-limits/increase-requests	account-workflow	An account or approval workflow.
+POST /admin/partner/sub-teams	admin	A partner administrator operation.
+POST /admin/partner/sub-teams/{team}/regenerate-api-key	admin	A partner administrator operation.
+POST /apps	mapped	internal/resources/managed_app.go via CreateManagedApp
+DELETE /apps/{appInstance}	mapped	internal/resources/managed_app.go via DeleteManagedApp
+PUT /apps/{appInstance}	mapped	internal/resources/managed_app.go via UpdateManagedApp
+POST /apps/{appInstance}/restart	operation	An imperative command with no independent desired-state lifecycle.
+POST /cache	alternative-input	Provider selects cache engine by name. cache_provider_id is an alternate catalog selector. Public settings require catalog-key readback; opaque configuration values cannot be imported or checked for drift.
+DELETE /cache/{cacheInstance}	mapped	internal/resources/cache_resource.go via DeleteCache
+PUT /cache/{cacheInstance}	mapped	cache resource writes configuration, snapshot settings and parameter group; import and drift detection require readable_configuration_keys in the API response. Opaque override values cannot be reconciled on refresh.
+POST /cache/{cacheInstance}/force-stop	operation	An imperative command with no independent desired-state lifecycle.
+POST /cache/{cacheInstance}/start	operation	An imperative command with no independent desired-state lifecycle.
+POST /cache/{cacheInstance}/stop	operation	An imperative command with no independent desired-state lifecycle.
+DELETE /cache/{id}/dns	mapped	internal/resources/cache_resource.go via DisableCacheDns
+POST /cache/{id}/dns	mapped	internal/resources/cache_resource.go via EnableCacheDns
+POST /database	alternative-input	Provider selects database engine by name. database_provider_id is an alternate catalog selector. Public settings require catalog-key readback; opaque configuration values cannot be imported or checked for drift.
+DELETE /database/{databaseInstance}	mapped	internal/resources/database_resource.go via DeleteDatabase
+PUT /database/{databaseInstance}	mapped	database resource writes configuration, snapshot settings and parameter group; import and drift detection require API readback of public catalog keys. Opaque override values cannot be reconciled on refresh.
+POST /database/{databaseInstance}/credentials/rotate	operation	An imperative command with no independent desired-state lifecycle.
+POST /database/{databaseInstance}/force-stop	operation	An imperative command with no independent desired-state lifecycle.
+POST /database/{databaseInstance}/high-availability	requires-api-release	database_high_availability reads ha_enabled before writing topology. Requires the API readback change.
+POST /database/{databaseInstance}/replicas	mapped	internal/resources/database_replica_resource.go via AddDatabaseReplicas
+DELETE /database/{databaseInstance}/replicas/{index}	mapped	internal/resources/database_replica_resource.go via DeleteDatabaseReplica
+POST /database/{databaseInstance}/start	operation	An imperative command with no independent desired-state lifecycle.
+POST /database/{databaseInstance}/stop	operation	An imperative command with no independent desired-state lifecycle.
+POST /database/{databaseInstance}/tls/ca/activate	operation	An imperative command with no independent desired-state lifecycle.
+POST /database/{databaseInstance}/tls/ca/rollback	operation	An imperative command with no independent desired-state lifecycle.
+DELETE /database/{databaseInstance}/tls/ca/stage	operation	An imperative command with no independent desired-state lifecycle.
+POST /database/{databaseInstance}/tls/ca/stage	operation	An imperative command with no independent desired-state lifecycle.
+DELETE /database/{id}/dns	mapped	internal/resources/database_resource.go via DisableDatabaseDns
+POST /database/{id}/dns	mapped	internal/resources/database_resource.go via EnableDatabaseDns
+POST /firewalls	partial	Provider owns firewall rules. Deployment is a separate API operation. Attachments use the attach/detach endpoints.
+DELETE /firewalls/{firewall}	mapped	internal/resources/firewall_resource.go via DeleteFirewall
+PUT /firewalls/{firewall}	partial	API rejects inline nonempty attached_instances and deploy=true. Firewall status follows deployment and is computed.
+POST /firewalls/{firewall}/attach	requires-api-release	firewall_attachment reads the attachment list before applying the association. Requires the API readback change.
+POST /firewalls/{firewall}/deploy	operation	An imperative command with no independent desired-state lifecycle.
+POST /firewalls/{firewall}/detach	requires-api-release	firewall_attachment removes only its associated instance. Requires the API readback change.
+POST /floating-ips	mapped	floating_ip resource owns the reservation; assignment uses desired/applied generations to verify completion.
+DELETE /floating-ips/{floatingIp}	mapped	floating_ip resource owns the reservation; assignment uses desired/applied generations to verify completion.
+PUT /floating-ips/{floatingIp}	mapped	floating_ip resource owns the reservation; assignment uses desired/applied generations to verify completion.
+POST /floating-ips/{floatingIp}/assign	mapped	floating_ip resource owns the reservation; assignment uses desired/applied generations to verify completion.
+POST /floating-ips/{floatingIp}/unassign	mapped	floating_ip resource owns the reservation; assignment uses desired/applied generations to verify completion.
+POST /kubernetes	alternative-input	Initial pool plan and count use pools; shorthand nodes and plan select the same capacity. Import requires pool-level readback.
+DELETE /kubernetes/{cluster}	requires-api-release	Provider manages cluster/pools; requires pool-level response fields for reliable plan/count readback.
+POST /kubernetes/{cluster}/pools	requires-api-release	Provider manages cluster/pools; requires pool-level response fields for reliable plan/count readback.
+DELETE /kubernetes/{cluster}/pools/{poolName}	requires-api-release	Provider manages cluster/pools; requires pool-level response fields for reliable plan/count readback.
+POST /kubernetes/{cluster}/scale	requires-api-release	Provider manages cluster/pools; requires pool-level response fields for reliable plan/count readback.
+POST /metric-alerts	alias	Use resource_alert_rule with the same MetricAlert UUID. Legacy metric_type maps to signal_key; enabled setter replaces toggle.
+DELETE /metric-alerts/{metricAlert}	alias	Use resource_alert_rule with the same MetricAlert UUID. Legacy metric_type maps to signal_key; enabled setter replaces toggle.
+PUT /metric-alerts/{metricAlert}	alias	Use resource_alert_rule with the same MetricAlert UUID. Legacy metric_type maps to signal_key; enabled setter replaces toggle.
+PATCH /metric-alerts/{metricAlert}/toggle	alias	Use resource_alert_rule with the same MetricAlert UUID. Legacy metric_type maps to signal_key; enabled setter replaces toggle.
+PUT /notification-preferences	requires-api-release	notification_preference owns one user/project/category/channel combination. Requires project and user identity readback. Removal releases ownership without resetting other preferences.
+POST /notification-preferences/reset	operation	An imperative command with no independent desired-state lifecycle.
+POST /notifications/mark-all-read	account-workflow	An account or approval workflow.
+DELETE /notifications/{id}	account-workflow	An account or approval workflow.
+PATCH /notifications/{id}/read	account-workflow	An account or approval workflow.
+POST /parameter-groups	mapped	internal/resources/parameter_group_resource.go via CreateParameterGroup
+DELETE /parameter-groups/{parameterGroup}	mapped	internal/resources/parameter_group_resource.go via DeleteParameterGroup
+PUT /parameter-groups/{parameterGroup}	mapped	internal/resources/parameter_group_resource.go via UpdateParameterGroup
+POST /parameter-groups/{parameterGroup}/clone	operation	An imperative command with no independent desired-state lifecycle.
+POST /projects	mapped	internal/resources/project.go via CreateProject
+DELETE /projects/{team}	mapped	internal/resources/project.go via DeleteProject
+PATCH /projects/{team}	mapped	internal/resources/project.go via RenameProject
+POST /projects/{team}/invitations	operation	Invitation delivery requires acceptance by the recipient. Resending on refresh would issue another invitation.
+DELETE /projects/{team}/members/{user}	workflow	Member removal is an account action. Membership creation requires a separate user to accept an invitation.
+POST /queue	mapped	internal/resources/queue_resource.go via CreateQueue
+DELETE /queue/{queueInstance}	mapped	internal/resources/queue_resource.go via DeleteQueue
+PUT /queue/{queueInstance}	mapped	queue manages the broker profile and supported broker settings. RabbitMQ accepts configuration_json and automated snapshots; Kafka rejects those settings.
+POST /queue/{queueInstance}/kafka-users	mapped	kafka_user owns a principal and its ACL rules. The password is only available on creation.
+DELETE /queue/{queueInstance}/kafka-users/{kafkaUser}	mapped	internal/resources/kafka_user.go via DeleteKafkaUser
+PUT /queue/{queueInstance}/kafka-users/{kafkaUser}	mapped	kafka_user reconciles ACLs. Password rotation is an independent operation.
+POST /queue/{queueInstance}/kafka-users/{kafkaUser}/rotate-password	operation	An imperative command with no independent desired-state lifecycle.
+DELETE /queue/{queueInstance}/schema-registry	mapped	internal/resources/kafka_schema_registry.go via DisableKafkaSchemaRegistry
+POST /queue/{queueInstance}/schema-registry	mapped	internal/resources/kafka_schema_registry.go via EnableKafkaSchemaRegistry
+POST /queue/{queueInstance}/schema-registry/rotate-password	operation	An imperative command with no independent desired-state lifecycle.
+POST /queue/{queueInstance}/start	operation	An imperative command with no independent desired-state lifecycle.
+POST /queue/{queueInstance}/stop	operation	An imperative command with no independent desired-state lifecycle.
+POST /queue/{queueInstance}/updates	operation	An imperative command with no independent desired-state lifecycle.
+POST /registry/access-keys	mapped	registry_access_key manages key creation; the secret can be recovered only from the successful create response.
+DELETE /registry/access-keys/{accessKey}	mapped	internal/resources/registry_key.go via RevokeRegistryKey
+DELETE /registry/repositories/{repo}	delete-only	Registry repositories are created by an OCI image push. REST exposes deletion only.
+DELETE /registry/repositories/{repo}/tags/{tag}	delete-only	Tags are created by an OCI image push. REST exposes deletion only.
+POST /resource-alerts/rules	mapped	resource_alert_rule manages selector and numeric threshold. The service accepts numeric text and allows omitted selector for whole-resource signals.
+DELETE /resource-alerts/rules/{rule}	mapped	internal/resources/monitoring.go via DeleteMonitoring
+PUT /resource-alerts/rules/{rule}	mapped	internal/resources/monitoring.go via UpdateMonitoring
+PATCH /resource-alerts/rules/{rule}/enabled	mapped	internal/resources/monitoring.go via SetMonitoringEnabled
+POST /serverless	alternative-input	Volume uses the separately managed serverless_volume resource. Git credential values are rejected while the API discards them.
+DELETE /serverless/{serverlessContainer}	mapped	internal/resources/serverless_resource.go via DeleteServerless
+PUT /serverless/{serverlessContainer}	api-limited	Slug and deployment type changes require replacement. Private git credentials cannot be persisted by this API.
+POST /serverless/{serverlessContainer}/builds/{build}/cancel	operation	An imperative command with no independent desired-state lifecycle.
+POST /serverless/{serverlessContainer}/deploy	operation	An imperative command with no independent desired-state lifecycle.
+POST /serverless/{serverlessContainer}/deploy-files	operation	An imperative command with no independent desired-state lifecycle.
+POST /serverless/{serverlessContainer}/redeploy	operation	An imperative command with no independent desired-state lifecycle.
+POST /serverless/{serverlessContainer}/runs	operation	An imperative command with no independent desired-state lifecycle.
+POST /serverless/{serverlessContainer}/runs/{run}/cancel	operation	An imperative command with no independent desired-state lifecycle.
+POST /serverless/{serverlessContainer}/schedules	mapped	internal/resources/serverless_schedule.go via CreateServerlessSchedule
+DELETE /serverless/{serverlessContainer}/schedules/{schedule}	mapped	internal/resources/serverless_schedule.go via DeleteServerlessSchedule
+PUT /serverless/{serverlessContainer}/schedules/{schedule}	mapped	internal/resources/serverless_schedule.go via UpdateServerlessSchedule
+POST /serverless/{serverlessContainer}/volume-backups	mapped	internal/resources/serverless_volume_backup.go via CreateServerlessVolumeBackup
+DELETE /serverless/{serverlessContainer}/volume-backups/{backup}	mapped	internal/resources/serverless_volume_backup.go via DeleteServerlessVolumeBackup
+POST /serverless/{serverlessContainer}/volume-backups/{backup}/restore	operation	An imperative command with no independent desired-state lifecycle.
+POST /serverless/{serverlessContainer}/volumes	mapped	internal/resources/serverless_volume.go via CreateServerlessVolume
+DELETE /serverless/{serverlessContainer}/volumes/{volume}	mapped	internal/resources/serverless_volume.go via DeleteServerlessVolume
+PUT /serverless/{serverlessContainer}/volumes/{volume}	mapped	internal/resources/serverless_volume.go via GrowServerlessVolume
+POST /snapshots/cache	mapped	internal/resources/cache_snapshot_resource.go via CreateCacheSnapshot
+DELETE /snapshots/cache/{cacheSnapshot}	mapped	internal/resources/cache_snapshot_resource.go via DeleteCacheSnapshot
+POST /snapshots/cache/{cacheSnapshot}/clone	operation	An imperative command with no independent desired-state lifecycle.
+POST /snapshots/cache/{cacheSnapshot}/restore	operation	An imperative command with no independent desired-state lifecycle.
+POST /snapshots/database	mapped	internal/resources/database_snapshot_resource.go via CreateDatabaseSnapshot
+DELETE /snapshots/database/{databaseSnapshot}	mapped	internal/resources/database_snapshot_resource.go via DeleteDatabaseSnapshot
+POST /snapshots/database/{databaseSnapshot}/clone	operation	An imperative command with no independent desired-state lifecycle.
+POST /snapshots/database/{databaseSnapshot}/restore	operation	An imperative command with no independent desired-state lifecycle.
+POST /snapshots/vps	mapped	internal/resources/vps_snapshot_resource.go via CreateVpsSnapshot
+DELETE /snapshots/vps/{vpsSnapshot}	mapped	internal/resources/vps_snapshot_resource.go via DeleteVpsSnapshot
+POST /snapshots/vps/{vpsSnapshot}/clone	operation	An imperative command with no independent desired-state lifecycle.
+POST /snapshots/vps/{vpsSnapshot}/restore	operation	An imperative command with no independent desired-state lifecycle.
+POST /ssh-keys	mapped	internal/resources/ssh_key_resource.go via CreateSshKey
+DELETE /ssh-keys/{sshKey}	mapped	internal/resources/ssh_key_resource.go via DeleteSshKey
+POST /static-sites	mapped	internal/resources/static_site_resource.go via CreateStaticSite
+DELETE /static-sites/{staticSite}	mapped	internal/resources/static_site_resource.go via DeleteStaticSite
+POST /static-sites/{staticSite}/builds/{build}/cancel	operation	An imperative command with no independent desired-state lifecycle.
+POST /static-sites/{staticSite}/deploy	operation	An imperative command with no independent desired-state lifecycle.
+POST /static-sites/{staticSite}/deployments/{deployment}/activate	operation	An imperative command with no independent desired-state lifecycle.
+POST /static-sites/{staticSite}/domains	mapped	internal/resources/static_site_domain_resource.go via AddStaticSiteDomain
+DELETE /static-sites/{staticSite}/domains/{domain}	mapped	internal/resources/static_site_domain_resource.go via DeleteStaticSiteDomain
+POST /static-sites/{staticSite}/domains/{domain}/verify	operation	An imperative command with no independent desired-state lifecycle.
+POST /storage/access-keys	mapped	internal/resources/storage_access_key_resource.go via CreateStorageAccessKey
+DELETE /storage/access-keys/{accessKey}	mapped	internal/resources/storage_access_key_resource.go via DeleteStorageAccessKey
+POST /storage/buckets	alternate-operation	size_limit_bytes is applied via an immediate bucket PUT after creation.
+DELETE /storage/buckets/{bucket}	mapped	internal/resources/storage_bucket_resource.go via DeleteStorageBucket
+PUT /storage/buckets/{bucket}	mapped	internal/resources/storage_bucket_resource.go via UpdateStorageBucket
+PUT /storage/buckets/{bucket}/policy	mapped	internal/resources/bucket_policy.go via BucketPolicy
+POST /storage/buckets/{bucket}/policy/folder-grants	alternate-operation	The bucket policy resource manages equivalent statements via PUT. Folder grant POST appends statements to the same policy.
+POST /support-tickets	account-workflow	An account or approval workflow.
+POST /support-tickets/{ticketNumber}/replies	account-workflow	An account or approval workflow.
+POST /support-tickets/{ticketNumber}/resolve	account-workflow	An account or approval workflow.
+POST /teams/{team}/static-sites	alias	The static site resource uses POST /static-sites with provider project context; teamStore uses the same request and provisioning flow.
+POST /uptime-checks	mapped	internal/resources/monitoring.go via CreateMonitoring
+DELETE /uptime-checks/{uptimeCheck}	mapped	internal/resources/monitoring.go via DeleteMonitoring
+PUT /uptime-checks/{uptimeCheck}	mapped	internal/resources/monitoring.go via UpdateMonitoring
+POST /uptime-checks/{uptimeCheck}/test	operation	An imperative command with no independent desired-state lifecycle.
+PATCH /uptime-checks/{uptimeCheck}/toggle	mapped	internal/resources/monitoring.go via SetMonitoringEnabled
+POST /vps	requires-api-release	VPS owns auto_start, backup_enabled, monitoring_enabled and automated_snapshots_enabled. Snapshot selection at create and settings readback require the new API. windows_license_key applies only to the unavailable Windows offering.
+DELETE /vps/{vpsInstance}	mapped	internal/resources/vps_resource.go via DeleteVps
+PUT /vps/{vpsInstance}	requires-api-release	VPS owns auto_start, backup_enabled, monitoring_enabled and automated_snapshots_enabled. The API requires a stopped instance and settings readback.
+POST /vps/{vpsInstance}/reboot	operation	An imperative command with no independent desired-state lifecycle.
+POST /vps/{vpsInstance}/reinstall	operation	An imperative command with no independent desired-state lifecycle.
+POST /vps/{vpsInstance}/start	operation	An imperative command with no independent desired-state lifecycle.
+POST /vps/{vpsInstance}/stop	operation	An imperative command with no independent desired-state lifecycle.
+POST /vps/{vpsInstance}/volumes	mapped	internal/resources/vps_volume.go via CreateVpsVolume
+DELETE /vps/{vpsInstance}/volumes/{vpsVolume}	mapped	internal/resources/vps_volume.go via DeleteVpsVolume
+PUT /vps/{vpsInstance}/volumes/{vpsVolume}	mapped	internal/resources/vps_volume.go via ResizeVpsVolume
+PUT /webhooks/config	mapped	webhook_config owns URL and enabled status. Secret returned once, unavailable on import. Removing the resource preserves delivery until disabled explicitly.
+POST /webhooks/config/regenerate-secret	operation	An imperative command with no independent desired-state lifecycle.

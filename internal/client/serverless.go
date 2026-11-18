@@ -39,13 +39,40 @@ func (v *serverlessMonthlyCost) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+type ServerlessSettings struct {
+	Description             *string `json:"description,omitempty"`
+	RegistryCredentialID    *string `json:"registry_credential_id,omitempty"`
+	ConcurrencyTarget       *int64  `json:"concurrency_target,omitempty"`
+	ScalingMetric           *string `json:"scaling_metric,omitempty"`
+	ScalingTarget           *int64  `json:"scaling_target,omitempty"`
+	TimeoutSeconds          *int64  `json:"timeout_seconds,omitempty"`
+	ProgressDeadlineSeconds *int64  `json:"progress_deadline_seconds,omitempty"`
+	InitialScale            *int64  `json:"initial_scale,omitempty"`
+	ScaleDownDelaySeconds   *int64  `json:"scale_down_delay_seconds,omitempty"`
+	CPURequest              *string `json:"cpu_request,omitempty"`
+	CPULimit                *string `json:"cpu_limit,omitempty"`
+	MemoryRequest           *string `json:"memory_request,omitempty"`
+	MemoryLimit             *string `json:"memory_limit,omitempty"`
+	HealthCheckPath         *string `json:"health_check_path,omitempty"`
+	BuildContextPath        *string `json:"build_context_path,omitempty"`
+	DockerfilePath          *string `json:"dockerfile_path,omitempty"`
+	BuildpackBuilder        *string `json:"buildpack_builder,omitempty"`
+	AutoBuildOnPush         *bool   `json:"auto_build_on_push,omitempty"`
+	AutoDeploy              *bool   `json:"auto_deploy,omitempty"`
+	BuildCacheEnabled       *bool   `json:"build_cache_enabled,omitempty"`
+}
+
 // ServerlessContainer represents a serverless container from the API
 type ServerlessContainer struct {
-	ID                 string `json:"id"`
-	Slug               string `json:"slug"`
-	SpecGeneration     int    `json:"spec_generation"`
-	ObservedGeneration int    `json:"observed_generation"`
-	StatusDetails      struct {
+	Volume                *ServerlessVolume `json:"volume"`
+	SecretEnvironmentKeys []string          `json:"secret_environment_keys"`
+	ServerlessSettings
+	EnvironmentSnapshot string `json:"environment_snapshot,omitempty"`
+	ID                  string `json:"id"`
+	Slug                string `json:"slug"`
+	SpecGeneration      int    `json:"spec_generation"`
+	ObservedGeneration  int    `json:"observed_generation"`
+	StatusDetails       struct {
 		Summary   string `json:"summary"`
 		Operation struct {
 			Terminal bool `json:"terminal"`
@@ -79,6 +106,10 @@ type ServerlessContainer struct {
 
 // CreateServerlessRequest represents a request to create a serverless container
 type CreateServerlessRequest struct {
+	Volume                     *ServerlessVolumeSpec `json:"volume,omitempty"`
+	NetworkTier                string                `json:"network_tier,omitempty"`
+	SecretEnvironmentVariables map[string]*string    `json:"secret_environment_variables,omitempty"`
+	ServerlessSettings
 	Name                 string            `json:"name"`
 	Slug                 string            `json:"slug"`
 	DeploymentType       string            `json:"deployment_type"`
@@ -98,6 +129,9 @@ type CreateServerlessRequest struct {
 
 // UpdateServerlessRequest represents a request to update a serverless container
 type UpdateServerlessRequest struct {
+	SecretEnvironmentVariables map[string]*string `json:"secret_environment_variables,omitempty"`
+	ServerlessSettings
+	EnvironmentSnapshot  string             `json:"environment_snapshot,omitempty"`
 	Name                 string             `json:"name,omitempty"`
 	ResourceProfile      string             `json:"resource_profile,omitempty"`
 	Image                string             `json:"image,omitempty"`
@@ -128,20 +162,43 @@ type listServerlessResponse struct {
 	Pagination Pagination            `json:"pagination"`
 }
 
+// Redact response bodies on container operations. They may include environment values.
+func serverlessRequestError(ctx context.Context, err error) error {
+	if err == nil {
+		return nil
+	}
+	if api, ok := err.(*APIError); ok {
+		return &APIError{StatusCode: api.StatusCode, Message: "serverless container request failed"}
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	return fmt.Errorf("invalid response or transport failure for serverless container")
+}
+
 // CreateServerless creates a new serverless container
 func (c *Client) CreateServerless(ctx context.Context, req CreateServerlessRequest) (*ServerlessContainer, error) {
 	var resp createServerlessResponse
 	if err := c.doRequest(ctx, "POST", "/serverless", req, &resp); err != nil {
-		return nil, err
+		return nil, serverlessRequestError(ctx, err)
+	}
+	if !managedResourceID.MatchString(resp.Container.ID) {
+		return nil, fmt.Errorf("invalid created serverless container identity")
 	}
 	return &resp.Container, nil
 }
 
 // GetServerless retrieves a serverless container by ID
 func (c *Client) GetServerless(ctx context.Context, id string) (*ServerlessContainer, error) {
+	if !managedResourceID.MatchString(id) {
+		return nil, fmt.Errorf("invalid serverless ID")
+	}
 	var resp showServerlessResponse
 	if err := c.doRequest(ctx, "GET", fmt.Sprintf("/serverless/%s", id), nil, &resp); err != nil {
-		return nil, err
+		return nil, serverlessRequestError(ctx, err)
+	}
+	if resp.Container.ID != id {
+		return nil, fmt.Errorf("unexpected serverless container identity")
 	}
 	container := resp.Container
 	container.URL = resp.URL
@@ -157,7 +214,7 @@ func (c *Client) ListServerless(ctx context.Context) ([]ServerlessContainer, err
 	for {
 		var resp listServerlessResponse
 		if err := c.doRequest(ctx, "GET", fmt.Sprintf("/serverless?page=%d", page), nil, &resp); err != nil {
-			return nil, err
+			return nil, serverlessRequestError(ctx, err)
 		}
 		allContainers = append(allContainers, resp.Data...)
 
@@ -171,16 +228,25 @@ func (c *Client) ListServerless(ctx context.Context) ([]ServerlessContainer, err
 
 // UpdateServerless updates a serverless container
 func (c *Client) UpdateServerless(ctx context.Context, id string, req UpdateServerlessRequest) (*ServerlessContainer, error) {
+	if !managedResourceID.MatchString(id) {
+		return nil, fmt.Errorf("invalid serverless ID")
+	}
 	var resp showServerlessResponse
 	if err := c.doRequest(ctx, "PUT", fmt.Sprintf("/serverless/%s", id), req, &resp); err != nil {
-		return nil, err
+		return nil, serverlessRequestError(ctx, err)
+	}
+	if resp.Container.ID != id {
+		return nil, fmt.Errorf("unexpected serverless container identity")
 	}
 	return &resp.Container, nil
 }
 
 // DeleteServerless deletes a serverless container
 func (c *Client) DeleteServerless(ctx context.Context, id string) error {
-	return c.doRequest(ctx, "DELETE", fmt.Sprintf("/serverless/%s", id), nil, nil)
+	if !managedResourceID.MatchString(id) {
+		return fmt.Errorf("invalid serverless ID")
+	}
+	return serverlessRequestError(ctx, c.doRequest(ctx, "DELETE", fmt.Sprintf("/serverless/%s", id), nil, nil))
 }
 
 // GetServerlessStatus gets the status of a serverless container
@@ -209,7 +275,7 @@ func (c *Client) WaitForServerlessGeneration(ctx context.Context, id string, gen
 			if container.StatusDetails.Summary == "ready" {
 				return nil
 			}
-			return fmt.Errorf("serverless container %s rollout %d ended %s", id, generation, container.StatusDetails.Summary)
+			return fmt.Errorf("serverless container %s rollout %d ended without reaching ready", id, generation)
 		}
 		select {
 		case <-ctx.Done():

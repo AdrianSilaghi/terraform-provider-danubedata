@@ -64,7 +64,7 @@ func TestLookupsDistinguishMissingFromDenied(t *testing.T) {
 		find func(*Client) error
 	}{
 		{"replica", "/database/db/replicas", `{"replicas":[{"replica_index":1}]}`, func(c *Client) error { _, e := c.FindDatabaseReplica(context.Background(), "db", 2); return e }},
-		{"site domain", "/static-sites/site/domains", `{"data":[{"domain":"other.example"}]}`, func(c *Client) error {
+		{"site domain", "/static-sites/site/domains", `{"data":[{"id":"domain-1","domain":"other.example"}]}`, func(c *Client) error {
 			_, e := c.FindStaticSiteDomain(context.Background(), "site", "wanted.example")
 			return e
 		}},
@@ -178,7 +178,7 @@ func TestReplicaAndDomainLookupsReturnMatchingItem(t *testing.T) {
 		case "/database/db/replicas":
 			_, _ = fmt.Fprint(w, `{"replicas":[{"replica_index":1,"name":"first"},{"replica_index":2,"name":"second"}]}`)
 		case "/static-sites/site/domains":
-			_, _ = fmt.Fprint(w, `{"data":[{"domain":"first.example"},{"domain":"second.example"}]}`)
+			_, _ = fmt.Fprint(w, `{"data":[{"id":"domain-1","domain":"first.example"},{"id":"domain-2","domain":"second.example"}]}`)
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}

@@ -106,7 +106,7 @@ Limits in the dashboard.
 * `parameter_group_id` - Positive numeric ID of a parameter group for custom
   configuration. Removing it sends `null` to the API.
 * `configuration` - Map of engine settings (string values) that override
-  unlocked settings from the parameter group. An empty map clears overrides.
+  unlocked settings from the parameter group. An update replaces all overrides, including settings the API omits on import. An empty map clears them.
 * `network_tier` - `standard` (default) or `10g`. The 10 Gb tier requires
   account enrollment and location availability. Changing it replaces the
   instance.
@@ -160,13 +160,19 @@ terraform import danubedata_cache.example 4c1e9b70-8a52-4d6f-b3c1-6e2f9d0a5b48
 - Changing `resource_profile` resizes in place; changing `name`,
   `cache_provider`, `version`, `network_tier` or `datacenter` replaces the
   instance.
-- The API does not return `configuration`, `parameter_group_id` or
-  `automated_snapshots_enabled`; Terraform retains their configured values and
-  cannot detect changes made outside Terraform. Imported instances have these
-  fields unset until you configure them.
+- Refresh and import read the parameter group ID, automated snapshot setting and
+  public per-instance overrides when the API returns `readable_configuration_keys`.
+  Redis and Valkey expose timeout, TCP keepalive, slow log, log level and logical
+  database settings. Dragonfly exposes `keys_output_limit`. Other engine settings
+  retain their configured state and are omitted on import. Older API releases
+  retain the values already in state.
 - Updates are applied asynchronously: the API returns before the change is
   deployed, so the instance briefly reports `pending` and returns to `running`
   once reconciled.
 - Pin the project with provider `team_id` or `DANUBEDATA_TEAM_ID`. Otherwise,
   a project-locked token uses its project and an account-wide token uses the
   account's current project. Confirm the selected project before applying.
+
+## Deletion
+
+Destroy requires `cache:delete` and project permission to delete the instance. If the API requires a running instance to be stopped, the provider stops it using `cache:write`, waits for it to stop, then retries deletion. If the stop is denied, an authorized operator can stop the instance and retry destroy.

@@ -1,6 +1,6 @@
 # DanubeData Provider
 
-The DanubeData provider enables you to manage infrastructure resources on [DanubeData](https://danubedata.ro) using Terraform. DanubeData offers managed cloud services including VPS instances, databases, caching, object storage, and serverless containers - all hosted in European datacenters.
+The DanubeData provider enables you to manage infrastructure resources on [DanubeData](https://danubedata.ro) using Terraform or OpenTofu. DanubeData offers managed cloud services including VPS instances, databases, caching, object storage, and serverless containers - all hosted in European datacenters.
 
 ## Example Usage
 
@@ -8,7 +8,7 @@ The DanubeData provider enables you to manage infrastructure resources on [Danub
 terraform {
   required_providers {
     danubedata = {
-      source  = "AdrianSilaghi/danubedata"
+      source  = "registry.terraform.io/AdrianSilaghi/danubedata"
       version = "~> 0.4"
     }
   }
@@ -94,9 +94,18 @@ provider "danubedata" {
 
 ## Resources
 
+The resource list below describes this source revision. Kafka and the other additions listed in the unreleased changelog require a build from this revision until the next provider release.
+
 The provider supports the following resources:
 
 ### Compute
+- [danubedata_vps_volume](resources/vps_volume.md) - VPS block volumes
+- [danubedata_serverless_schedule](resources/serverless_schedule.md) - Scheduled serverless runs
+- [danubedata_serverless_volume](resources/serverless_volume.md) - Persistent container volumes
+- [danubedata_serverless_volume_backup](resources/serverless_volume_backup.md) - Container volume backups
+- [danubedata_kubernetes_cluster](resources/kubernetes_cluster.md) - Managed Kubernetes clusters
+- [danubedata_kubernetes_pool](resources/kubernetes_pool.md) - Kubernetes node pools
+- [danubedata_managed_app](resources/managed_app.md) - Managed application instances
 - [danubedata_vps](resources/vps.md) - Virtual Private Server instances
 - [danubedata_serverless](resources/serverless.md) - Serverless containers with scale-to-zero
 
@@ -105,16 +114,22 @@ The provider supports the following resources:
 - [danubedata_static_site_domain](resources/static_site_domain.md) - Custom domains for static sites
 
 ### Data Services
+- [danubedata_database_high_availability](resources/database_high_availability.md) - MySQL high availability
 - [danubedata_database](resources/database.md) - Managed databases (MySQL, PostgreSQL, MariaDB)
 - [danubedata_database_replica](resources/database_replica.md) - Read replicas for a database instance
 - [danubedata_cache](resources/cache.md) - Managed caching (Redis, Valkey, Dragonfly)
 - [danubedata_parameter_group](resources/parameter_group.md) - Custom engine configuration for databases and caches
 
 ### Storage
+- [danubedata_storage_bucket_policy](resources/storage_bucket_policy.md) - Bucket policies and folder grants
 - [danubedata_storage_bucket](resources/storage_bucket.md) - S3-compatible object storage buckets
 - [danubedata_storage_access_key](resources/storage_access_key.md) - Storage access credentials
 
 ### Security
+- [danubedata_floating_ip](resources/floating_ip.md) - Reserved floating IP addresses
+- [danubedata_floating_ip_assignment](resources/floating_ip_assignment.md) - Floating IP placement
+- [danubedata_firewall_attachment](resources/firewall_attachment.md) - Firewall associations
+- [danubedata_registry_access_key](resources/registry_access_key.md) - Container registry credentials
 - [danubedata_ssh_key](resources/ssh_key.md) - SSH keys for VPS authentication
 - [danubedata_firewall](resources/firewall.md) - Network firewall rules
 
@@ -122,6 +137,18 @@ The provider supports the following resources:
 - [danubedata_vps_snapshot](resources/vps_snapshot.md) - VPS snapshots for backup and recovery
 - [danubedata_database_snapshot](resources/database_snapshot.md) - Database instance snapshots
 - [danubedata_cache_snapshot](resources/cache_snapshot.md) - Cache instance snapshots
+
+### Messaging
+- [danubedata_queue](resources/queue.md) - Apache Kafka clusters and RabbitMQ brokers
+- [danubedata_kafka_user](resources/kafka_user.md) - Kafka SCRAM users and ACLs
+- [danubedata_kafka_schema_registry](resources/kafka_schema_registry.md) - Kafka schema registry
+
+### Projects and monitoring
+- [danubedata_project](resources/project.md) - Project lifecycle
+- [danubedata_resource_alert_rule](resources/resource_alert_rule.md) - Resource alert rules
+- [danubedata_uptime_check](resources/uptime_check.md) - Uptime checks
+- [danubedata_webhook_config](resources/webhook_config.md) - Outgoing project webhooks
+- [danubedata_notification_preference](resources/notification_preference.md) - User notification preferences
 
 ## Data Sources
 
@@ -132,6 +159,8 @@ The provider supports the following resources:
 - [danubedata_database_providers](data-sources/database_providers.md) - List available database providers
 
 ### Resource Listing
+- [danubedata_queues](data-sources/queues.md) - List Kafka and RabbitMQ queues
+- [danubedata_kafka_users](data-sources/kafka_users.md) - List Kafka users
 - [danubedata_vpss](data-sources/vpss.md) - List all VPS instances
 - [danubedata_databases](data-sources/databases.md) - List all database instances
 - [danubedata_caches](data-sources/caches.md) - List all cache instances
@@ -151,7 +180,7 @@ The provider supports the following resources:
 
 1. A DanubeData account - [Sign up](https://danubedata.ro/register)
 2. An API token from your [account settings](https://danubedata.ro/user/api-tokens)
-3. Terraform 1.0 or later
+3. Terraform 1.0 or later, or OpenTofu (tested with 1.13.9)
 
 ### Quick Start
 
@@ -167,7 +196,7 @@ export DANUBEDATA_API_TOKEN="your-api-token"
 terraform {
   required_providers {
     danubedata = {
-      source  = "AdrianSilaghi/danubedata"
+      source  = "registry.terraform.io/AdrianSilaghi/danubedata"
       version = "~> 0.4"
     }
   }
@@ -190,12 +219,15 @@ resource "danubedata_vps" "example" {
 }
 ```
 
-3. **Initialize and apply:**
+3. **Initialize and validate**
+
+For OpenTofu, run `tofu init` and `tofu validate`. The explicit registry hostname installs the published DanubeData provider. For existing configurations, check the provider address in state and the dependency lockfile before changing it.
+
+For Terraform, run these commands:
 
 ```bash
 terraform init
-terraform plan
-terraform apply
+terraform validate
 ```
 
 ## Common Patterns

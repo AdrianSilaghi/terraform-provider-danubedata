@@ -2,6 +2,11 @@ package provider
 
 import (
 	"context"
+	"github.com/hashicorp/terraform-plugin-framework/datasource"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/provider"
@@ -19,36 +24,47 @@ func TestProvider_HasResources(t *testing.T) {
 	}
 }
 
-// TestProvider_HasExpectedResourceTypes verifies the provider registers expected resources
-func TestProvider_HasExpectedResourceTypes(t *testing.T) {
+// Compare published type names against the registered schemas, including accidental duplicates.
+func TestProvider_DocumentedTypes(t *testing.T) {
+	ctx := context.Background()
 	p := New("test")()
-
-	resources := p.Resources(context.Background())
-
-	// Verify we have the expected number of resources:
-	// vps, serverless, cache, database, database_replica, parameter_group,
-	// storage_bucket, storage_access_key, ssh_key, firewall,
-	// vps_snapshot, cache_snapshot, database_snapshot,
-	// static_site, static_site_domain
-	expectedResourceCount := 15
-	if len(resources) != expectedResourceCount {
-		t.Errorf("expected %d resources, got %d", expectedResourceCount, len(resources))
-	}
-}
-
-// TestProvider_HasExpectedDataSourceTypes verifies the provider registers expected data sources
-func TestProvider_HasExpectedDataSourceTypes(t *testing.T) {
-	p := New("test")()
-
-	dataSources := p.DataSources(context.Background())
-
-	// Verify we have the expected number of data sources:
-	// Listing: vps_images, cache_providers, database_providers, ssh_keys, parameter_groups (5)
-	// Resource listings: vpss, databases, caches, firewalls, serverless_containers,
-	//   storage_buckets, storage_access_keys, vps_snapshots, cache_snapshots,
-	//   database_snapshots, static_sites (11)
-	expectedDataSourceCount := 16
-	if len(dataSources) != expectedDataSourceCount {
-		t.Errorf("expected %d data sources, got %d", expectedDataSourceCount, len(dataSources))
+	for _, kind := range []string{"resources", "data-sources"} {
+		names := map[string]bool{}
+		add := func(name string) {
+			if names[name] {
+				t.Errorf("duplicate %s %s", kind, name)
+			}
+			names[name] = true
+		}
+		if kind == "resources" {
+			for _, f := range p.Resources(ctx) {
+				var r resource.MetadataResponse
+				f().Metadata(ctx, resource.MetadataRequest{ProviderTypeName: "danubedata"}, &r)
+				add(r.TypeName)
+			}
+		} else {
+			for _, f := range p.DataSources(ctx) {
+				var r datasource.MetadataResponse
+				f().Metadata(ctx, datasource.MetadataRequest{ProviderTypeName: "danubedata"}, &r)
+				add(r.TypeName)
+			}
+		}
+		entries, err := os.ReadDir(filepath.Join("..", "..", "docs", kind))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range entries {
+			if e.IsDir() || !strings.HasSuffix(e.Name(), ".md") {
+				continue
+			}
+			n := "danubedata_" + strings.TrimSuffix(e.Name(), ".md")
+			if !names[n] {
+				t.Errorf("documented %s missing from %s", n, kind)
+			}
+			delete(names, n)
+		}
+		for n := range names {
+			t.Errorf("%s lacks %s documentation", n, kind)
+		}
 	}
 }

@@ -10,10 +10,12 @@ import (
 
 	"github.com/AdrianSilaghi/terraform-provider-danubedata/internal/client"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
+	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
@@ -33,42 +35,47 @@ type VpsResource struct {
 }
 
 type VpsResourceModel struct {
-	ID                      types.String   `tfsdk:"id"`
-	Name                    types.String   `tfsdk:"name"`
-	Status                  types.String   `tfsdk:"status"`
-	StatusLabel             types.String   `tfsdk:"status_label"`
-	VNCAccessURL            types.String   `tfsdk:"vnc_access_url"`
-	TeamID                  types.Int64    `tfsdk:"team_id"`
-	UserID                  types.Int64    `tfsdk:"user_id"`
-	CanBeStarted            types.Bool     `tfsdk:"can_be_started"`
-	CanBeStopped            types.Bool     `tfsdk:"can_be_stopped"`
-	CanBeRebooted           types.Bool     `tfsdk:"can_be_rebooted"`
-	CanBeDestroyed          types.Bool     `tfsdk:"can_be_destroyed"`
-	ResourceProfile         types.String   `tfsdk:"resource_profile"`
-	CPUAllocationType       types.String   `tfsdk:"cpu_allocation_type"`
-	CPUPlatform             types.String   `tfsdk:"cpu_platform"`
-	NetworkTier             types.String   `tfsdk:"network_tier"`
-	PrimaryIPv4FloatingIPID types.String   `tfsdk:"primary_ipv4_floating_ip_id"`
-	PrimaryIPv6FloatingIPID types.String   `tfsdk:"primary_ipv6_floating_ip_id"`
-	Image                   types.String   `tfsdk:"image"`
-	Datacenter              types.String   `tfsdk:"datacenter"`
-	NetworkStack            types.String   `tfsdk:"network_stack"`
-	AuthMethod              types.String   `tfsdk:"auth_method"`
-	SSHKeyID                types.String   `tfsdk:"ssh_key_id"`
-	Password                types.String   `tfsdk:"password"`
-	CustomCloudInit         types.String   `tfsdk:"custom_cloud_init"`
-	CPUCores                types.Int64    `tfsdk:"cpu_cores"`
-	MemorySizeGB            types.Int64    `tfsdk:"memory_size_gb"`
-	StorageSizeGB           types.Int64    `tfsdk:"storage_size_gb"`
-	PublicIP                types.String   `tfsdk:"public_ip"`
-	PrivateIP               types.String   `tfsdk:"private_ip"`
-	IPv6Address             types.String   `tfsdk:"ipv6_address"`
-	MonthlyCostCents        types.Int64    `tfsdk:"monthly_cost_cents"`
-	MonthlyCost             types.Float64  `tfsdk:"monthly_cost"`
-	DeployedAt              types.String   `tfsdk:"deployed_at"`
-	CreatedAt               types.String   `tfsdk:"created_at"`
-	UpdatedAt               types.String   `tfsdk:"updated_at"`
-	Timeouts                timeouts.Value `tfsdk:"timeouts"`
+	AutoStart                 types.Bool     `tfsdk:"auto_start"`
+	BackupEnabled             types.Bool     `tfsdk:"backup_enabled"`
+	MonitoringEnabled         types.Bool     `tfsdk:"monitoring_enabled"`
+	AutomatedSnapshotsEnabled types.Bool     `tfsdk:"automated_snapshots_enabled"`
+	ID                        types.String   `tfsdk:"id"`
+	Name                      types.String   `tfsdk:"name"`
+	Status                    types.String   `tfsdk:"status"`
+	StatusLabel               types.String   `tfsdk:"status_label"`
+	VNCAccessURL              types.String   `tfsdk:"vnc_access_url"`
+	TeamID                    types.Int64    `tfsdk:"team_id"`
+	UserID                    types.Int64    `tfsdk:"user_id"`
+	CanBeStarted              types.Bool     `tfsdk:"can_be_started"`
+	CanBeStopped              types.Bool     `tfsdk:"can_be_stopped"`
+	CanBeRebooted             types.Bool     `tfsdk:"can_be_rebooted"`
+	CanBeDestroyed            types.Bool     `tfsdk:"can_be_destroyed"`
+	ResourceProfile           types.String   `tfsdk:"resource_profile"`
+	CPUAllocationType         types.String   `tfsdk:"cpu_allocation_type"`
+	CPUPlatform               types.String   `tfsdk:"cpu_platform"`
+	NetworkTier               types.String   `tfsdk:"network_tier"`
+	PrimaryIPv4FloatingIPID   types.String   `tfsdk:"primary_ipv4_floating_ip_id"`
+	PrimaryIPv6FloatingIPID   types.String   `tfsdk:"primary_ipv6_floating_ip_id"`
+	Image                     types.String   `tfsdk:"image"`
+	Datacenter                types.String   `tfsdk:"datacenter"`
+	NetworkStack              types.String   `tfsdk:"network_stack"`
+	AuthMethod                types.String   `tfsdk:"auth_method"`
+	SSHKeyID                  types.String   `tfsdk:"ssh_key_id"`
+	Password                  types.String   `tfsdk:"password"`
+	MarketplaceAppID          types.Int64    `tfsdk:"marketplace_app_id"`
+	CustomCloudInit           types.String   `tfsdk:"custom_cloud_init"`
+	CPUCores                  types.Int64    `tfsdk:"cpu_cores"`
+	MemorySizeGB              types.Int64    `tfsdk:"memory_size_gb"`
+	StorageSizeGB             types.Int64    `tfsdk:"storage_size_gb"`
+	PublicIP                  types.String   `tfsdk:"public_ip"`
+	PrivateIP                 types.String   `tfsdk:"private_ip"`
+	IPv6Address               types.String   `tfsdk:"ipv6_address"`
+	MonthlyCostCents          types.Int64    `tfsdk:"monthly_cost_cents"`
+	MonthlyCost               types.Float64  `tfsdk:"monthly_cost"`
+	DeployedAt                types.String   `tfsdk:"deployed_at"`
+	CreatedAt                 types.String   `tfsdk:"created_at"`
+	UpdatedAt                 types.String   `tfsdk:"updated_at"`
+	Timeouts                  timeouts.Value `tfsdk:"timeouts"`
 }
 
 func NewVpsResource() resource.Resource {
@@ -210,6 +217,16 @@ func (r *VpsResource) Schema(ctx context.Context, req resource.SchemaRequest, re
 					stringvalidator.LengthAtLeast(12),
 				},
 			},
+			"auto_start":                  schema.BoolAttribute{Optional: true, Computed: true, Description: "Restart automatically after a VPS configuration change. Updates require a stopped VPS."},
+			"backup_enabled":              schema.BoolAttribute{Optional: true, Computed: true, Description: "Enable the VPS backup setting. Updates require a stopped VPS."},
+			"monitoring_enabled":          schema.BoolAttribute{Optional: true, Computed: true, Description: "Enable the VPS monitoring setting. Updates require a stopped VPS."},
+			"automated_snapshots_enabled": schema.BoolAttribute{Optional: true, Computed: true, Description: "Enable the automated VPS snapshot schedule. Updates require a stopped VPS."},
+			"marketplace_app_id": schema.Int64Attribute{
+				Description:   "Marketplace app ID to install at first boot. Changing or removing this setting replaces the VPS. The API does not return the ID on read or import.",
+				Optional:      true,
+				Validators:    []validator.Int64{int64validator.AtLeast(1)},
+				PlanModifiers: []planmodifier.Int64{int64planmodifier.RequiresReplace()},
+			},
 			"custom_cloud_init": schema.StringAttribute{
 				Description: "Custom cloud-init configuration script. Create-only; changing it replaces the instance.",
 				Optional:    true,
@@ -311,12 +328,15 @@ func (r *VpsResource) Create(ctx context.Context, req resource.CreateRequest, re
 
 	// Build create request
 	createReq := client.CreateVpsRequest{
-		Name:            data.Name.ValueString(),
-		ResourceProfile: data.ResourceProfile.ValueString(),
-		Image:           data.Image.ValueString(),
-		Datacenter:      data.Datacenter.ValueString(),
-		AuthMethod:      data.AuthMethod.ValueString(),
-		CPUPlatform:     data.CPUPlatform.ValueString(),
+		Configuration:             data.switches(),
+		AutomatedSnapshotsEnabled: knownVpsSwitch(data.AutomatedSnapshotsEnabled),
+		Name:                      data.Name.ValueString(),
+		ResourceProfile:           data.ResourceProfile.ValueString(),
+		Image:                     data.Image.ValueString(),
+		MarketplaceAppID:          data.MarketplaceAppID.ValueInt64Pointer(),
+		Datacenter:                data.Datacenter.ValueString(),
+		AuthMethod:                data.AuthMethod.ValueString(),
+		CPUPlatform:               data.CPUPlatform.ValueString(),
 	}
 	if !data.NetworkTier.IsNull() && !data.NetworkTier.IsUnknown() {
 		createReq.NetworkTier = data.NetworkTier.ValueString()
@@ -397,6 +417,10 @@ func (r *VpsResource) Create(ctx context.Context, req resource.CreateRequest, re
 		return
 	}
 
+	if createReq.AutomatedSnapshotsEnabled != nil && vps.AutomatedSnapshotsEnabled == nil {
+		resp.Diagnostics.AddError("Cannot verify VPS snapshot settings", fmt.Sprintf("VPS %s was created, but the target API does not expose automated_snapshots_enabled. Upgrade the API and refresh the existing VPS before retrying.", vps.ID))
+		return
+	}
 	r.mapVpsToState(vps, &data)
 	r.fetchVpsPassword(ctx, vps.ID, &data)
 
@@ -463,11 +487,43 @@ func (r *VpsResource) Update(ctx context.Context, req resource.UpdateRequest, re
 		hasChanges = true
 	}
 
+	resize := hasChanges
+	var switches client.VpsConfiguration
+	if !data.AutoStart.Equal(state.AutoStart) {
+		switches.AutoStart = knownVpsSwitch(data.AutoStart)
+	}
+	if !data.BackupEnabled.Equal(state.BackupEnabled) {
+		switches.BackupEnabled = knownVpsSwitch(data.BackupEnabled)
+	}
+	if !data.MonitoringEnabled.Equal(state.MonitoringEnabled) {
+		switches.MonitoringEnabled = knownVpsSwitch(data.MonitoringEnabled)
+	}
+	if switches != (client.VpsConfiguration{}) {
+		updateReq.Configuration = &switches
+		hasChanges = true
+	}
+	if !data.AutomatedSnapshotsEnabled.Equal(state.AutomatedSnapshotsEnabled) {
+		updateReq.AutomatedSnapshotsEnabled = knownVpsSwitch(data.AutomatedSnapshotsEnabled)
+		hasChanges = hasChanges || updateReq.AutomatedSnapshotsEnabled != nil
+	}
 	if hasChanges {
 		tflog.Debug(ctx, "Updating VPS instance", map[string]interface{}{
 			"id": data.ID.ValueString(),
 		})
 
+		// Older API versions replace the entire configuration map on PUT, including
+		// provisioning metadata. Only send a partial edit after verifying support.
+		if updateReq.Configuration != nil {
+			existing, err := r.client.GetVps(ctx, data.ID.ValueString())
+			if err != nil {
+				resp.Diagnostics.AddError("Failed to read VPS before changing configuration", err.Error())
+				return
+			}
+			if existing.Configuration == nil {
+				resp.Diagnostics.AddError("VPS settings API upgrade required", "The target API must expose instance.configuration before individual VPS switches can be updated safely.")
+				return
+			}
+		}
 		_, err := r.client.UpdateVps(ctx, data.ID.ValueString(), updateReq)
 		if err != nil {
 			resp.Diagnostics.AddError("Failed to update VPS", err.Error())
@@ -484,7 +540,9 @@ func (r *VpsResource) Update(ctx context.Context, req resource.UpdateRequest, re
 
 		r.mapVpsToState(vps, &data)
 		r.fetchVpsPassword(ctx, vps.ID, &data)
-		resp.Diagnostics.AddWarning("VPS resize queued", "The API accepted the requested specs and queued a resize job. Terraform cannot verify that the new sizing is applied; check the VPS status before relying on the new capacity.")
+		if resize {
+			resp.Diagnostics.AddWarning("VPS resize queued", "The API accepted the requested specs and queued a resize job. Terraform cannot verify that the new sizing is applied; check the VPS status before relying on the new capacity.")
+		}
 	}
 
 	// Any path that did not go through UpdateVps still holds the plan's unknown
@@ -529,41 +587,7 @@ func (r *VpsResource) Delete(ctx context.Context, req resource.DeleteRequest, re
 		"id": vpsID,
 	})
 
-	// Check current status - VPS must be stopped before deletion
-	status, err := r.client.GetVpsStatus(ctx, vpsID)
-	if err != nil {
-		if client.IsNotFound(err) {
-			return
-		}
-		resp.Diagnostics.AddError("Failed to get VPS status", err.Error())
-		return
-	}
-
-	// If running, stop it first
-	if status == "running" {
-		tflog.Info(ctx, "VPS is running, stopping before deletion", map[string]interface{}{
-			"id": vpsID,
-		})
-
-		err = r.client.StopVps(ctx, vpsID)
-		if err != nil {
-			resp.Diagnostics.AddError("Failed to stop VPS before deletion", err.Error())
-			return
-		}
-
-		// Wait for VPS to be stopped
-		err = r.client.WaitForVpsStatus(ctx, vpsID, "stopped", deleteTimeout)
-		if err != nil {
-			resp.Diagnostics.AddError(
-				"VPS failed to stop",
-				fmt.Sprintf("VPS %s did not stop within the timeout: %s", vpsID, err),
-			)
-			return
-		}
-	}
-
-	// Now delete the VPS
-	err = r.client.DeleteVps(ctx, vpsID)
+	err := deleteInstance(ctx, vpsID, "VPS", r.client.DeleteVps, r.client.GetVpsStatus, r.client.StopVps, r.client.WaitForVpsStatus, deleteTimeout)
 	if err != nil {
 		if client.IsNotFound(err) {
 			return
@@ -614,6 +638,24 @@ func extractImageID(fullPath string) string {
 func (r *VpsResource) mapVpsToState(vps *client.VpsInstance, data *VpsResourceModel) {
 	data.ID = types.StringValue(vps.ID)
 	data.Name = types.StringValue(vps.Name)
+	if vps.Configuration != nil {
+		data.AutoStart = types.BoolPointerValue(vps.Configuration.AutoStart)
+		data.BackupEnabled = types.BoolPointerValue(vps.Configuration.BackupEnabled)
+		data.MonitoringEnabled = types.BoolPointerValue(vps.Configuration.MonitoringEnabled)
+	} else {
+		if data.AutoStart.IsUnknown() {
+			data.AutoStart = types.BoolNull()
+		}
+		if data.BackupEnabled.IsUnknown() {
+			data.BackupEnabled = types.BoolNull()
+		}
+		if data.MonitoringEnabled.IsUnknown() {
+			data.MonitoringEnabled = types.BoolNull()
+		}
+	}
+	if vps.AutomatedSnapshotsEnabled != nil || data.AutomatedSnapshotsEnabled.IsUnknown() {
+		data.AutomatedSnapshotsEnabled = types.BoolPointerValue(vps.AutomatedSnapshotsEnabled)
+	}
 	data.Status = types.StringValue(vps.Status)
 	data.StatusLabel = types.StringValue(vps.StatusLabel)
 	if vps.VNCAccessURL != nil {
@@ -716,4 +758,23 @@ func (r *VpsResource) fetchVpsPassword(ctx context.Context, id string, data *Vps
 	} else {
 		data.Password = types.StringValue(creds.Password)
 	}
+}
+
+func knownVpsSwitch(v types.Bool) *bool {
+	if v.IsUnknown() {
+		return nil
+	}
+	return v.ValueBoolPointer()
+}
+
+func (m VpsResourceModel) switches() *client.VpsConfiguration {
+	cfg := client.VpsConfiguration{
+		AutoStart:         knownVpsSwitch(m.AutoStart),
+		BackupEnabled:     knownVpsSwitch(m.BackupEnabled),
+		MonitoringEnabled: knownVpsSwitch(m.MonitoringEnabled),
+	}
+	if cfg == (client.VpsConfiguration{}) {
+		return nil
+	}
+	return &cfg
 }

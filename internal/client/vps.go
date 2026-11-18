@@ -7,66 +7,78 @@ import (
 	"time"
 )
 
+type VpsConfiguration struct {
+	AutoStart         *bool `json:"auto_start,omitempty"`
+	BackupEnabled     *bool `json:"backup_enabled,omitempty"`
+	MonitoringEnabled *bool `json:"monitoring_enabled,omitempty"`
+}
+
 // VpsInstance represents a VPS instance from the API
 type VpsInstance struct {
-	ID                      string  `json:"id"`
-	Name                    string  `json:"name"`
-	Status                  string  `json:"status"`
-	StatusLabel             string  `json:"status_label"`
-	ResourceProfile         string  `json:"resource_profile"`
-	CPUAllocationType       string  `json:"cpu_allocation_type"`
-	CPUPlatform             string  `json:"cpu_platform"`
-	NetworkTier             string  `json:"network_tier"`
-	CPUCores                int     `json:"cpu_cores"`
-	MemorySizeGB            int     `json:"memory_size_gb"`
-	StorageSizeGB           int     `json:"storage_size_gb"`
-	Image                   string  `json:"image"`
-	Datacenter              string  `json:"datacenter"`
-	Node                    *string `json:"node"`
-	PublicIP                *string `json:"public_ip"`
-	PrivateIP               *string `json:"private_ip"`
-	IPv6Address             *string `json:"ipv6_address"`
-	VNCAccessURL            *string `json:"vnc_access_url"`
-	MonthlyCostCents        int     `json:"monthly_cost_cents"`
-	MonthlyCost             float64 `json:"monthly_cost_dollars"`
-	DeployedAt              *string `json:"deployed_at"`
-	CreatedAt               string  `json:"created_at"`
-	UpdatedAt               string  `json:"updated_at"`
-	TeamID                  int     `json:"team_id"`
-	UserID                  int     `json:"user_id"`
-	SSHKeyID                *int64  `json:"ssh_key_id"`
-	PrimaryIPv4FloatingIPID *string `json:"primary_ipv4_floating_ip_id"`
-	PrimaryIPv6FloatingIPID *string `json:"primary_ipv6_floating_ip_id"`
-	CanBeStarted            bool    `json:"can_be_started"`
-	CanBeStopped            bool    `json:"can_be_stopped"`
-	CanBeRebooted           bool    `json:"can_be_rebooted"`
-	CanBeDestroyed          bool    `json:"can_be_destroyed"`
+	Configuration             *VpsConfiguration `json:"configuration,omitempty"`
+	AutomatedSnapshotsEnabled *bool             `json:"automated_snapshots_enabled,omitempty"`
+	ID                        string            `json:"id"`
+	Name                      string            `json:"name"`
+	Status                    string            `json:"status"`
+	StatusLabel               string            `json:"status_label"`
+	ResourceProfile           string            `json:"resource_profile"`
+	CPUAllocationType         string            `json:"cpu_allocation_type"`
+	CPUPlatform               string            `json:"cpu_platform"`
+	NetworkTier               string            `json:"network_tier"`
+	CPUCores                  int               `json:"cpu_cores"`
+	MemorySizeGB              int               `json:"memory_size_gb"`
+	StorageSizeGB             int               `json:"storage_size_gb"`
+	Image                     string            `json:"image"`
+	Datacenter                string            `json:"datacenter"`
+	Node                      *string           `json:"node"`
+	PublicIP                  *string           `json:"public_ip"`
+	PrivateIP                 *string           `json:"private_ip"`
+	IPv6Address               *string           `json:"ipv6_address"`
+	VNCAccessURL              *string           `json:"vnc_access_url"`
+	MonthlyCostCents          int               `json:"monthly_cost_cents"`
+	MonthlyCost               float64           `json:"monthly_cost_dollars"`
+	DeployedAt                *string           `json:"deployed_at"`
+	CreatedAt                 string            `json:"created_at"`
+	UpdatedAt                 string            `json:"updated_at"`
+	TeamID                    int               `json:"team_id"`
+	UserID                    int               `json:"user_id"`
+	SSHKeyID                  *int64            `json:"ssh_key_id"`
+	PrimaryIPv4FloatingIPID   *string           `json:"primary_ipv4_floating_ip_id"`
+	PrimaryIPv6FloatingIPID   *string           `json:"primary_ipv6_floating_ip_id"`
+	CanBeStarted              bool              `json:"can_be_started"`
+	CanBeStopped              bool              `json:"can_be_stopped"`
+	CanBeRebooted             bool              `json:"can_be_rebooted"`
+	CanBeDestroyed            bool              `json:"can_be_destroyed"`
 }
 
 // CreateVpsRequest represents a request to create a VPS
 type CreateVpsRequest struct {
-	Name                    string  `json:"name"`
-	ResourceProfile         string  `json:"resource_profile,omitempty"`
-	CPUAllocationType       string  `json:"cpu_allocation_type,omitempty"`
-	CPUPlatform             string  `json:"cpu_platform"`
-	NetworkTier             string  `json:"network_tier,omitempty"`
-	Image                   string  `json:"image"`
-	Datacenter              string  `json:"datacenter"`
-	NetworkStack            string  `json:"network_stack,omitempty"`
-	AuthMethod              string  `json:"auth_method"`
-	SSHKeyID                *int64  `json:"ssh_key_id,omitempty"`
-	PrimaryIPv4FloatingIPID *string `json:"primary_ipv4_floating_ip_id,omitempty"`
-	PrimaryIPv6FloatingIPID *string `json:"primary_ipv6_floating_ip_id,omitempty"`
-	Password                *string `json:"password,omitempty"`
-	PasswordConfirm         *string `json:"password_confirmation,omitempty"`
-	CustomCloudInit         *string `json:"custom_cloud_init,omitempty"`
+	Configuration             *VpsConfiguration `json:"configuration,omitempty"`
+	AutomatedSnapshotsEnabled *bool             `json:"automated_snapshots_enabled,omitempty"`
+	MarketplaceAppID          *int64            `json:"marketplace_app_id,omitempty"`
+	Name                      string            `json:"name"`
+	ResourceProfile           string            `json:"resource_profile,omitempty"`
+	CPUAllocationType         string            `json:"cpu_allocation_type,omitempty"`
+	CPUPlatform               string            `json:"cpu_platform"`
+	NetworkTier               string            `json:"network_tier,omitempty"`
+	Image                     string            `json:"image"`
+	Datacenter                string            `json:"datacenter"`
+	NetworkStack              string            `json:"network_stack,omitempty"`
+	AuthMethod                string            `json:"auth_method"`
+	SSHKeyID                  *int64            `json:"ssh_key_id,omitempty"`
+	PrimaryIPv4FloatingIPID   *string           `json:"primary_ipv4_floating_ip_id,omitempty"`
+	PrimaryIPv6FloatingIPID   *string           `json:"primary_ipv6_floating_ip_id,omitempty"`
+	Password                  *string           `json:"password,omitempty"`
+	PasswordConfirm           *string           `json:"password_confirmation,omitempty"`
+	CustomCloudInit           *string           `json:"custom_cloud_init,omitempty"`
 }
 
 // UpdateVpsRequest represents a request to update a VPS.
-// resource_profile and cpu_allocation_type are the only fields the API accepts here.
 type UpdateVpsRequest struct {
-	ResourceProfile   string `json:"resource_profile,omitempty"`
-	CPUAllocationType string `json:"cpu_allocation_type,omitempty"`
+	Configuration             *VpsConfiguration `json:"configuration,omitempty"`
+	AutomatedSnapshotsEnabled *bool             `json:"automated_snapshots_enabled,omitempty"`
+	ResourceProfile           string            `json:"resource_profile,omitempty"`
+	CPUAllocationType         string            `json:"cpu_allocation_type,omitempty"`
 }
 
 // VpsImage represents an available VPS image
@@ -143,6 +155,9 @@ func (c *Client) GetVps(ctx context.Context, id string) (*VpsInstance, error) {
 	var resp showVpsResponse
 	if err := c.doRequest(ctx, "GET", fmt.Sprintf("/vps/%s", id), nil, &resp); err != nil {
 		return nil, err
+	}
+	if id == "" || resp.Instance.ID != id {
+		return nil, fmt.Errorf("unexpected VPS instance identity")
 	}
 	if resp.ConnectionInfo != nil {
 		resp.Instance.PrivateIP = resp.ConnectionInfo.PrivateIP

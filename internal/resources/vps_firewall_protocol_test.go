@@ -15,6 +15,7 @@ func TestUnitVpsResourceLifecycle(t *testing.T) {
 	profile, exists := "nano_shared", false
 	vpsStatus := "running"
 	resizeAwaitingRefresh := false
+	backup := false
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.Method + " " + r.URL.Path {
@@ -23,8 +24,12 @@ func TestUnitVpsResourceLifecycle(t *testing.T) {
 			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 				t.Error(err)
 			}
-			if body["cpu_platform"] != "amd" || body["resource_profile"] != profile {
+			if body["cpu_platform"] != "amd" || body["resource_profile"] != profile || body["marketplace_app_id"] != float64(7) {
 				t.Errorf("VPS create body: %#v", body)
+			}
+			switches, ok := body["configuration"].(map[string]any)
+			if !ok || switches["backup_enabled"] != false || len(switches) != 1 || body["automated_snapshots_enabled"] != true {
+				t.Errorf("incorrect create settings: %v", body)
 			}
 			exists = true
 			w.WriteHeader(http.StatusCreated)
@@ -41,6 +46,7 @@ func TestUnitVpsResourceLifecycle(t *testing.T) {
 				return
 			}
 			_ = json.NewEncoder(w).Encode(map[string]any{"instance": map[string]any{
+				"configuration": map[string]bool{"auto_start": true, "backup_enabled": backup, "monitoring_enabled": true}, "automated_snapshots_enabled": true,
 				"id": "vps-1", "name": "unit-vps", "status": "running", "resource_profile": profile,
 				"cpu_allocation_type": "shared", "cpu_platform": "amd", "network_tier": "standard",
 				"image": "registry.example/kubevirt-ubuntu:ubuntu-24.04-2026.10.01", "datacenter": "fsn1",
@@ -60,6 +66,11 @@ func TestUnitVpsResourceLifecycle(t *testing.T) {
 			if body["resource_profile"] != "micro_shared" {
 				t.Errorf("VPS resize: %#v", body)
 			}
+			switches, ok := body["configuration"].(map[string]any)
+			if !ok || switches["backup_enabled"] != true || len(switches) != 1 {
+				t.Errorf("incorrect partial update settings: %v", body)
+			}
+			backup = true
 			profile = "micro_shared"
 			resizeAwaitingRefresh = true
 			_, _ = w.Write([]byte(`{"instance":{"id":"vps-1"}}`))
@@ -83,14 +94,17 @@ resource "danubedata_vps" "test" {
  datacenter = "fsn1"
  cpu_platform = "amd"
  resource_profile = %q
+ automated_snapshots_enabled = true
+ backup_enabled = %t
+ marketplace_app_id = 7
  auth_method = "ssh_key"
  ssh_key_id = "1"
-}`, server.URL, p)
+}`, server.URL, p, p == "micro_shared")
 	}
 	resource.Test(t, resource.TestCase{IsUnitTest: true, ProtoV6ProviderFactories: acctest.ProtoV6ProviderFactories, Steps: []resource.TestStep{
 		{Config: config("nano_shared"), Check: resource.TestCheckResourceAttr("danubedata_vps.test", "cpu_platform", "amd")},
 		{Config: config("micro_shared"), Check: resource.TestCheckResourceAttr("danubedata_vps.test", "resource_profile", "micro_shared")},
-		{ResourceName: "danubedata_vps.test", ImportState: true, ImportStateVerify: true, ImportStateVerifyIgnore: []string{"auth_method", "password", "network_stack"}},
+		{ResourceName: "danubedata_vps.test", ImportState: true, ImportStateVerify: true, ImportStateVerifyIgnore: []string{"auth_method", "password", "network_stack", "marketplace_app_id"}},
 	}})
 }
 

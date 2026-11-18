@@ -1,10 +1,10 @@
 # Terraform Provider for DanubeData
 
-The DanubeData Terraform provider allows you to manage [DanubeData](https://danubedata.ro) infrastructure resources using Terraform.
+The DanubeData Terraform provider allows you to manage [DanubeData](https://danubedata.ro) infrastructure resources using Terraform or OpenTofu.
 
 ## Requirements
 
-- [Terraform](https://www.terraform.io/downloads.html) >= 1.0
+- [Terraform](https://www.terraform.io/downloads.html) >= 1.0 or [OpenTofu](https://opentofu.org/docs/intro/install/) (tested with 1.13.9)
 - [Go](https://go.dev/doc/install) >= 1.26.10 (for building from source)
 - A DanubeData account and API token
 
@@ -16,12 +16,14 @@ The DanubeData Terraform provider allows you to manage [DanubeData](https://danu
 terraform {
   required_providers {
     danubedata = {
-      source  = "AdrianSilaghi/danubedata"
+      source  = "registry.terraform.io/AdrianSilaghi/danubedata"
       version = "~> 0.4"
     }
   }
 }
 ```
+
+For a new configuration, both tools use this full address to install the signed provider from the Terraform Registry. If your configuration already manages resources, check the provider address in your state and dependency lockfile before changing it.
 
 ### Building from Source
 
@@ -69,7 +71,7 @@ provider "danubedata" {
 terraform {
   required_providers {
     danubedata = {
-      source  = "AdrianSilaghi/danubedata"
+      source  = "registry.terraform.io/AdrianSilaghi/danubedata"
       version = "~> 0.4"
     }
   }
@@ -102,7 +104,11 @@ output "server_ip" {
 }
 ```
 
+Save the configuration as `main.tf`. Run `tofu init` and `tofu validate` with OpenTofu, or `terraform init` and `terraform validate` with Terraform.
+
 ## Resources
+
+The resource list below describes this source revision. Kafka and the other additions listed in the unreleased changelog require a build from this revision until the next provider release.
 
 | Resource | Description |
 |----------|-------------|
@@ -121,6 +127,27 @@ output "server_ip" {
 | [danubedata_vps_snapshot](docs/resources/vps_snapshot.md) | Manage VPS snapshots |
 | [danubedata_database_snapshot](docs/resources/database_snapshot.md) | Manage database snapshots |
 | [danubedata_cache_snapshot](docs/resources/cache_snapshot.md) | Manage cache snapshots |
+| [danubedata_queue](docs/resources/queue.md) | Apache Kafka clusters and RabbitMQ brokers |
+| [danubedata_kafka_user](docs/resources/kafka_user.md) | Kafka SCRAM users and ACLs |
+| [danubedata_kafka_schema_registry](docs/resources/kafka_schema_registry.md) | Kafka schema registry |
+| [danubedata_vps_volume](docs/resources/vps_volume.md) | VPS block volumes |
+| [danubedata_serverless_schedule](docs/resources/serverless_schedule.md) | Scheduled serverless runs |
+| [danubedata_serverless_volume](docs/resources/serverless_volume.md) | Persistent container volumes |
+| [danubedata_serverless_volume_backup](docs/resources/serverless_volume_backup.md) | Container volume backups |
+| [danubedata_kubernetes_cluster](docs/resources/kubernetes_cluster.md) | Managed Kubernetes clusters |
+| [danubedata_kubernetes_pool](docs/resources/kubernetes_pool.md) | Kubernetes node pools |
+| [danubedata_managed_app](docs/resources/managed_app.md) | Managed application instances |
+| [danubedata_database_high_availability](docs/resources/database_high_availability.md) | MySQL high availability |
+| [danubedata_floating_ip](docs/resources/floating_ip.md) | Reserved floating IP addresses |
+| [danubedata_floating_ip_assignment](docs/resources/floating_ip_assignment.md) | Floating IP placement |
+| [danubedata_firewall_attachment](docs/resources/firewall_attachment.md) | Firewall associations |
+| [danubedata_registry_access_key](docs/resources/registry_access_key.md) | Container registry credentials |
+| [danubedata_storage_bucket_policy](docs/resources/storage_bucket_policy.md) | Bucket policies and folder grants |
+| [danubedata_project](docs/resources/project.md) | Project lifecycle |
+| [danubedata_resource_alert_rule](docs/resources/resource_alert_rule.md) | Resource alert rules |
+| [danubedata_uptime_check](docs/resources/uptime_check.md) | Uptime checks |
+| [danubedata_webhook_config](docs/resources/webhook_config.md) | Outgoing project webhooks |
+| [danubedata_notification_preference](docs/resources/notification_preference.md) | User notification preferences |
 
 ## Data Sources
 
@@ -142,6 +169,8 @@ output "server_ip" {
 | [danubedata_vps_snapshots](docs/data-sources/vps_snapshots.md) | List VPS snapshots |
 | [danubedata_cache_snapshots](docs/data-sources/cache_snapshots.md) | List cache snapshots |
 | [danubedata_database_snapshots](docs/data-sources/database_snapshots.md) | List database snapshots |
+| [danubedata_queues](docs/data-sources/queues.md) | List Kafka and RabbitMQ queues |
+| [danubedata_kafka_users](docs/data-sources/kafka_users.md) | List Kafka users |
 
 ## Examples
 

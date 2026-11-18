@@ -167,9 +167,7 @@ planning until the API stores them.
 
 ## Notes
 
-- `slug`, `deployment_type`, and configured `git_credentials` force replacement.
-  Everything else, including `resource_profile`, `image`, `repository_url` and
-  scaling bounds, is updated in place.
+- Changing `slug`, `deployment_type` or `network_tier` replaces the container. The provider updates runtime configuration, images, public Git sources and scaling bounds in place. Initial volume settings take effect when creating a container.
 - The provider validates `deployment_type` locally, but the per-type
   requirements (for example `image` on `docker_image`, or `repository_url` and
   `source_type` on `git_repository`) are enforced by the API and surface as
@@ -183,6 +181,34 @@ planning until the API stores them.
 - Create and update wait for the generation returned by the API to finish and
   report `ready`. A previously ready revision does not count as success for a
   new rollout.
+
+## Runtime and build settings
+
+These optional arguments use the service defaults when omitted. Registry, Git and build options apply to the selected deployment source.
+
+* `network_tier` — Create-time network tier, `standard` or `10g`. Changing this argument replaces the container. The API omits it on read. Leave it unset after import to preserve the existing container.
+* `description` — A description of the container.
+* `registry_credential_id` — UUID of the credential for a private image registry.
+* `concurrency_target` — Requests per instance before another instance starts.
+* `scaling_metric` — Autoscaling metric, either rps or concurrency.
+* `scaling_target` — Target value of the scaling metric per instance.
+* `timeout_seconds` — Maximum duration of a request in seconds.
+* `progress_deadline_seconds` — Maximum rollout duration in seconds.
+* `initial_scale` — Number of instances to start for a new revision.
+* `scale_down_delay_seconds` — Seconds to keep instances after traffic stops.
+* `cpu_request` — CPU request as a Kubernetes quantity, such as 250m.
+* `cpu_limit` — CPU limit as a Kubernetes quantity, such as 1.
+* `memory_request` — Memory request as a Kubernetes quantity, such as 256Mi.
+* `memory_limit` — Memory limit as a Kubernetes quantity, such as 1Gi.
+* `health_check_path` — Absolute HTTP path to probe for readiness.
+* `build_context_path` — Path to the build context in the repository.
+* `dockerfile_path` — Path to the Dockerfile for a Dockerfile build.
+* `buildpack_builder` — Builder used for a buildpack deployment.
+* `auto_build_on_push` — Build a Git deployment after a push.
+* `auto_deploy` — Deploy a new image after a registry push.
+* `build_cache_enabled` — Use the build cache for Dockerfile builds.
+
+Environment updates carry the `environment_snapshot` observed at refresh so the API can reject a concurrent change.
 
 ## Scaling Behavior
 
@@ -199,3 +225,28 @@ When using the `git_repository` deployment type:
 3. Container image is built
 4. Image is deployed to the serverless platform
 5. Automatic rebuilds on git push (via webhook)
+
+## Secret environment variables
+
+Map each container variable to the name of an environment variable available to the process running `tofu apply` or `terraform apply`. Supply its value from your CI secret store or local shell. The plan and state contain the source names and revision. The API exposes only the destination key names.
+
+```hcl
+  secret_environment_sources = {
+    DATABASE_PASSWORD = "DEPLOY_DATABASE_PASSWORD"
+  }
+  secret_environment_revision = 1
+```
+
+Change the revision to rotate the configured values. Removing a key removes that secret from the container. Import leaves existing secrets unmanaged until you configure their names. A refresh detects missing managed keys. Detecting remote changes to an existing secret value requires rotating it because the API does not return values.
+
+
+## Mount a volume on the first rollout
+
+Set both `initial_volume_size_gb` and `initial_volume_mount_path` on the container to provision billable storage before the first revision starts. These inputs apply each time the container is created. Changing them on an existing container updates the settings for its next creation. The current volume keeps its size and mount path.
+
+```hcl
+  initial_volume_size_gb    = 8
+  initial_volume_mount_path = "/data"
+```
+
+To manage the existing volume, configure a `danubedata_serverless_volume` resource with its current settings and import it using the container ID and the computed `mounted_volume_id` as `container_uuid/volume_uuid`. You can then grow or remount the volume in place.

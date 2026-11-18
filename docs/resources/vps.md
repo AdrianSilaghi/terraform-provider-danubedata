@@ -126,6 +126,14 @@ particular teams, are rejected at apply time.
 * `network_stack` - Network stack. One of `ipv4_only`, `ipv6_only`,
   `dual_stack`. Defaults to `dual_stack`. Changing a value you configured
   forces a new resource.
+* `auto_start` - Restart automatically after a VPS configuration change.
+* `backup_enabled` - Enable the VPS backup setting.
+* `monitoring_enabled` - Enable the VPS monitoring setting.
+* `automated_snapshots_enabled` - Enable the automated VPS snapshot schedule.
+
+The VPS API requires the instance to be stopped before changing these settings. Snapshot selection at creation and settings readback require the API release that exposes `instance.configuration` and `instance.automated_snapshots_enabled`.
+
+* `marketplace_app_id` - Positive numeric ID of an enabled Marketplace app compatible with the chosen image and plan. The app installs at first boot. Changing or removing the ID replaces the VPS. The API omits this ID on read, so imports cannot recover it and external changes cannot be detected. Adding it to an imported VPS plans replacement.
 * `custom_cloud_init` - Custom cloud-init configuration script, max 10000
   characters. Changing this forces a new resource.
 
@@ -182,3 +190,7 @@ terraform import danubedata_vps.example 9f8c2d14-3b7a-4e51-9c6d-2a1f8e0b7c33
 - Pin the project with provider `team_id` or `DANUBEDATA_TEAM_ID`. Otherwise,
   a project-locked token uses its project and an account-wide token uses the
   account's current project. Confirm the selected project before applying.
+
+## Deletion
+
+Destroy requires `vps:delete` and project permission to delete the instance. If the API requires a running instance to be stopped, the provider stops it using `vps:write`, waits for it to stop, then retries deletion. If the stop is denied, an authorized operator can stop the instance and retry destroy. Delete attached volumes before destroying the VPS.

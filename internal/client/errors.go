@@ -7,9 +7,10 @@ import (
 )
 
 type APIError struct {
-	StatusCode int
-	Message    string
-	Errors     map[string][]string
+	StatusCode     int
+	ResourceStatus string
+	Message        string
+	Errors         map[string][]string
 }
 
 func (e *APIError) Error() string {
@@ -24,6 +25,7 @@ func (e *APIError) Error() string {
 }
 
 type apiErrorResponse struct {
+	Status  json.RawMessage     `json:"status"`
 	Message string              `json:"message"`
 	Error   string              `json:"error"`
 	Errors  map[string][]string `json:"errors"`
@@ -46,10 +48,13 @@ func parseAPIError(statusCode int, body []byte) error {
 		message = "Unknown error"
 	}
 
+	var resourceStatus string
+	_ = json.Unmarshal(errResp.Status, &resourceStatus)
 	return &APIError{
-		StatusCode: statusCode,
-		Message:    message,
-		Errors:     errResp.Errors,
+		StatusCode:     statusCode,
+		ResourceStatus: resourceStatus,
+		Message:        message,
+		Errors:         errResp.Errors,
 	}
 }
 

@@ -1,0 +1,36 @@
+# danubedata_queue
+
+Manage a RabbitMQ broker or an early-access Kafka cluster. Set the provider's project explicitly. The token needs queue read, write and delete abilities.
+
+```hcl
+resource "danubedata_queue" "events" {
+  name             = "events"
+  broker           = "kafka"
+  resource_profile = "kafka-small"
+}
+```
+
+Set `broker` to `kafka` or `rabbitmq`. The API chooses the version and datacenter when omitted. Changing the name, broker, or an explicitly configured version or datacenter replaces the instance. Kafka rejects in-place plan changes. RabbitMQ accepts a new `resource_profile`, `automated_snapshots_enabled` and a JSON object in `configuration_json`. RabbitMQ configuration updates are accepted asynchronously by the API. The resource waits for successful initial provisioning, and destruction waits for removal. Deletion permanently removes the stored data. To destroy or replace a running RabbitMQ broker, schedule downtime, stop it through the console or API, wait until its status is `stopped`, then run a fresh plan and apply. The API also permits deletion of a RabbitMQ broker in `error`. A 403 requires a token with `queue:delete` and a project role authorized to delete the broker.
+
+Import an existing queue by its UUID. The resource does not fetch credentials.
+
+```sh
+terraform import danubedata_queue.events 4581ecef-f34f-4979-8bd2-c68aa334768b
+```
+
+For a Kafka cluster, manage the principal ACLs and the billed Schema Registry add-on separately. This example requires a provider release with Kafka support.
+
+```hcl
+resource "danubedata_kafka_user" "reader" {
+  queue_id = danubedata_queue.events.id
+  name     = "reader"
+  acls = [{
+    resource_type = "cluster"
+    operations    = ["describe"]
+  }]
+}
+
+resource "danubedata_kafka_schema_registry" "events" {
+  queue_id = danubedata_queue.events.id
+}
+```

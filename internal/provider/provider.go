@@ -139,12 +139,24 @@ func (p *DanubeDataProvider) Resources(ctx context.Context) []func() resource.Re
 	return []func() resource.Resource{
 		// Compute
 		resources.NewVpsResource,
+		resources.NewKafkaSchemaRegistryResource,
+		resources.NewVpsVolumeResource,
+		resources.NewBucketPolicyResource,
 		resources.NewServerlessResource,
+		resources.NewServerlessScheduleResource,
+		resources.NewServerlessVolumeResource,
+		resources.NewServerlessVolumeBackupResource,
 
 		// Data Services
+		resources.NewQueueResource,
+		resources.NewManagedAppResource,
+		resources.NewKafkaUserResource,
+		resources.NewKubernetesClusterResource,
+		resources.NewKubernetesPoolResource,
 		resources.NewCacheResource,
 		resources.NewDatabaseResource,
 		resources.NewDatabaseReplicaResource,
+		resources.NewDatabaseHighAvailabilityResource,
 		resources.NewParameterGroupResource,
 
 		// Storage
@@ -153,7 +165,17 @@ func (p *DanubeDataProvider) Resources(ctx context.Context) []func() resource.Re
 
 		// Security
 		resources.NewSshKeyResource,
+		resources.NewWebhookConfigResource,
+		resources.NewFloatingIPResource,
+		resources.NewFloatingIPAssignmentResource,
+		resources.NewProjectResource,
+		resources.NewRegistryAccessKeyResource,
+		resources.NewNotificationPreferenceResource,
 		resources.NewFirewallResource,
+		resources.NewFirewallAttachmentResource,
+
+		resources.NewUptimeCheckResource,
+		resources.NewResourceAlertRuleResource,
 
 		// Snapshots
 		resources.NewVpsSnapshotResource,
@@ -176,6 +198,9 @@ func (p *DanubeDataProvider) DataSources(ctx context.Context) []func() datasourc
 		datasources.NewParameterGroupsDataSource,
 
 		// Resource listing data sources
+		datasources.NewQueuesDataSource,
+		datasources.NewManagedAppCatalogDataSource,
+		datasources.NewKafkaUsersDataSource,
 		datasources.NewVpssDataSource,
 		datasources.NewDatabasesDataSource,
 		datasources.NewCachesDataSource,

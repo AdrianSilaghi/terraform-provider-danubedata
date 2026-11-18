@@ -3,6 +3,7 @@ package resources
 import (
 	"context"
 	"fmt"
+	"maps"
 	"regexp"
 	"time"
 
@@ -35,6 +36,34 @@ type ServerlessResource struct {
 }
 
 type ServerlessResourceModel struct {
+	InitialVolumeSizeGB       types.Int64  `tfsdk:"initial_volume_size_gb"`
+	InitialVolumeMountPath    types.String `tfsdk:"initial_volume_mount_path"`
+	MountedVolumeID           types.String `tfsdk:"mounted_volume_id"`
+	NetworkTier               types.String `tfsdk:"network_tier"`
+	SecretEnvironmentSources  types.Map    `tfsdk:"secret_environment_sources"`
+	SecretEnvironmentRevision types.Int64  `tfsdk:"secret_environment_revision"`
+	EnvironmentSnapshot       types.String `tfsdk:"environment_snapshot"`
+	Description               types.String `tfsdk:"description"`
+	RegistryCredentialID      types.String `tfsdk:"registry_credential_id"`
+	ConcurrencyTarget         types.Int64  `tfsdk:"concurrency_target"`
+	ScalingMetric             types.String `tfsdk:"scaling_metric"`
+	ScalingTarget             types.Int64  `tfsdk:"scaling_target"`
+	TimeoutSeconds            types.Int64  `tfsdk:"timeout_seconds"`
+	ProgressDeadlineSeconds   types.Int64  `tfsdk:"progress_deadline_seconds"`
+	InitialScale              types.Int64  `tfsdk:"initial_scale"`
+	ScaleDownDelaySeconds     types.Int64  `tfsdk:"scale_down_delay_seconds"`
+	CPURequest                types.String `tfsdk:"cpu_request"`
+	CPULimit                  types.String `tfsdk:"cpu_limit"`
+	MemoryRequest             types.String `tfsdk:"memory_request"`
+	MemoryLimit               types.String `tfsdk:"memory_limit"`
+	HealthCheckPath           types.String `tfsdk:"health_check_path"`
+	BuildContextPath          types.String `tfsdk:"build_context_path"`
+	DockerfilePath            types.String `tfsdk:"dockerfile_path"`
+	BuildpackBuilder          types.String `tfsdk:"buildpack_builder"`
+	AutoBuildOnPush           types.Bool   `tfsdk:"auto_build_on_push"`
+	AutoDeploy                types.Bool   `tfsdk:"auto_deploy"`
+	BuildCacheEnabled         types.Bool   `tfsdk:"build_cache_enabled"`
+
 	ID                   types.String   `tfsdk:"id"`
 	Name                 types.String   `tfsdk:"name"`
 	Slug                 types.String   `tfsdk:"slug"`
@@ -211,6 +240,7 @@ func (r *ServerlessResource) Schema(ctx context.Context, req resource.SchemaRequ
 			}),
 		},
 	}
+	maps.Copy(resp.Schema.Attributes, serverlessSettingsSchema())
 }
 
 func (r *ServerlessResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
@@ -271,13 +301,16 @@ func (r *ServerlessResource) Create(ctx context.Context, req resource.CreateRequ
 	})
 
 	createReq := client.CreateServerlessRequest{
-		Name:            data.Name.ValueString(),
-		Slug:            data.Slug.ValueString(),
-		DeploymentType:  data.DeploymentType.ValueString(),
-		ResourceProfile: data.ResourceProfile.ValueString(),
-		Port:            int(data.Port.ValueInt64()),
-		MinScale:        int(data.MinScale.ValueInt64()),
-		MaxScale:        int(data.MaxScale.ValueInt64()),
+		Volume:             data.initialVolume(),
+		NetworkTier:        data.NetworkTier.ValueString(),
+		ServerlessSettings: data.settingsChanges(ServerlessResourceModel{}),
+		Name:               data.Name.ValueString(),
+		Slug:               data.Slug.ValueString(),
+		DeploymentType:     data.DeploymentType.ValueString(),
+		ResourceProfile:    data.ResourceProfile.ValueString(),
+		Port:               int(data.Port.ValueInt64()),
+		MinScale:           int(data.MinScale.ValueInt64()),
+		MaxScale:           int(data.MaxScale.ValueInt64()),
 	}
 	if createReq.DeploymentType == "git_repository" {
 		createReq.GitAuthType = "none"
@@ -320,6 +353,12 @@ func (r *ServerlessResource) Create(ctx context.Context, req resource.CreateRequ
 		createReq.EnvironmentVariables = envVars
 	}
 
+	secretPatch, secretDiags := data.secretPatch(ctx, ServerlessResourceModel{})
+	resp.Diagnostics.Append(secretDiags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	createReq.SecretEnvironmentVariables = secretPatch
 	container, err := r.client.CreateServerless(ctx, createReq)
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to create serverless container", err.Error())
@@ -404,8 +443,14 @@ func (r *ServerlessResource) Update(ctx context.Context, req resource.UpdateRequ
 		"id": data.ID.ValueString(),
 	})
 
-	updateReq := client.UpdateServerlessRequest{}
-	hasChanges := false
+	updateReq := client.UpdateServerlessRequest{ServerlessSettings: data.settingsChanges(state)}
+	secretPatch, secretDiags := data.secretPatch(ctx, state)
+	resp.Diagnostics.Append(secretDiags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	updateReq.SecretEnvironmentVariables = secretPatch
+	hasChanges := updateReq.ServerlessSettings != (client.ServerlessSettings{}) || len(secretPatch) > 0
 	if !data.Name.Equal(state.Name) {
 		updateReq.Name = data.Name.ValueString()
 		hasChanges = true
@@ -413,6 +458,17 @@ func (r *ServerlessResource) Update(ctx context.Context, req resource.UpdateRequ
 
 	if !data.ResourceProfile.Equal(state.ResourceProfile) {
 		updateReq.ResourceProfile = data.ResourceProfile.ValueString()
+		// A profile change resets all resource limits. Resend only explicitly configured overrides.
+		for field, destination := range map[string]**string{"cpu_request": &updateReq.CPURequest, "cpu_limit": &updateReq.CPULimit, "memory_request": &updateReq.MemoryRequest, "memory_limit": &updateReq.MemoryLimit} {
+			var configured types.String
+			resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(field), &configured)...)
+			if !configured.IsNull() && !configured.IsUnknown() {
+				*destination = configured.ValueStringPointer()
+			}
+		}
+		if resp.Diagnostics.HasError() {
+			return
+		}
 		hasChanges = true
 	}
 
@@ -470,6 +526,7 @@ func (r *ServerlessResource) Update(ctx context.Context, req resource.UpdateRequ
 			return
 		}
 		updateReq.EnvironmentVariables = &envVars
+		updateReq.EnvironmentSnapshot = state.EnvironmentSnapshot.ValueString()
 		hasChanges = true
 	}
 
@@ -542,6 +599,8 @@ func (r *ServerlessResource) ImportState(ctx context.Context, req resource.Impor
 }
 
 func (r *ServerlessResource) mapContainerToState(ctx context.Context, container *client.ServerlessContainer, data *ServerlessResourceModel, diags *diag.Diagnostics) {
+	data.readSettings(container)
+	data.refreshSecretSources(ctx, container.SecretEnvironmentKeys, diags)
 	data.ID = types.StringValue(container.ID)
 	data.Name = types.StringValue(container.Name)
 	data.Slug = types.StringValue(container.Slug)
