@@ -37,8 +37,7 @@ func TestAPIPermissionFailuresAreNeverMissingResources(t *testing.T) {
 		"list databases":       func(ctx context.Context) error { _, err := c.ListDatabases(ctx); return err },
 		"database credentials": func(ctx context.Context) error { _, err := c.GetDatabaseCredentials(ctx, "id"); return err },
 		"create replicas": func(ctx context.Context) error {
-			_, err := c.AddDatabaseReplicas(ctx, "id", AddDatabaseReplicasRequest{})
-			return err
+			return c.AddDatabaseReplicas(ctx, "id", AddDatabaseReplicasRequest{})
 		},
 		"read replicas": func(ctx context.Context) error { _, err := c.ListDatabaseReplicas(ctx, "id"); return err },
 		"create parameters": func(ctx context.Context) error {
@@ -147,7 +146,7 @@ func TestCancelProvisioningWaits(t *testing.T) {
 		"cache deletion":      func() error { return c.WaitForCacheDeletion(ctx, "id", time.Hour) },
 		"database":            func() error { return c.WaitForDatabaseStatus(ctx, "id", "running", time.Hour) },
 		"database deletion":   func() error { return c.WaitForDatabaseDeletion(ctx, "id", time.Hour) },
-		"replica":             func() error { return c.WaitForDatabaseReplicaReady(ctx, "id", 1, time.Hour) },
+		"replica":             func() error { return c.WaitForDatabaseReplicaReady(ctx, "id", "n1", time.Hour) },
 		"bucket":              func() error { return c.WaitForStorageBucketStatus(ctx, "id", "ready", time.Hour) },
 		"bucket deletion":     func() error { return c.WaitForStorageBucketDeletion(ctx, "id", time.Hour) },
 		"serverless":          func() error { return c.WaitForServerlessStatus(ctx, "id", "ready", time.Hour) },

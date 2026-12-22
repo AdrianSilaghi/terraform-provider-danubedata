@@ -128,37 +128,40 @@ func (r *DatabaseReplicaResource) Create(ctx context.Context, req resource.Creat
 		"database_instance_id": instanceID,
 	})
 
-	added, err := r.client.AddDatabaseReplicas(ctx, instanceID, client.AddDatabaseReplicasRequest{ReplicaCount: 1})
+	before, err := r.client.ListDatabaseReplicas(ctx, instanceID)
 	if err != nil {
+		resp.Diagnostics.AddError("Failed to list database replicas", err.Error())
+		return
+	}
+	if err := r.client.AddDatabaseReplicas(ctx, instanceID, client.AddDatabaseReplicasRequest{ReplicaCount: 1}); err != nil {
 		resp.Diagnostics.AddError("Failed to add database replica", err.Error())
 		return
 	}
-	if len(added) == 0 {
-		resp.Diagnostics.AddError("Failed to add database replica", "API returned no replicas")
+
+	added, err := r.client.WaitForNewDatabaseReplica(ctx, instanceID, before, createTimeout)
+	if err != nil {
+		resp.Diagnostics.AddError(
+			"Requested database replica did not appear",
+			fmt.Sprintf("The API accepted a new replica for %s, but it is not listed: %s. It is billed once it exists and is not in Terraform state. "+
+				"Before applying again, look in the console and import it with the ID %s:{replica_index}, or remove it there.", instanceID, err, instanceID),
+		)
 		return
 	}
-
-	newest := added[0]
-	for _, rep := range added {
-		if rep.ReplicaIndex > newest.ReplicaIndex {
-			newest = rep
-		}
-	}
-	r.mapReplicaToState(instanceID, &newest, &data)
+	r.mapReplicaToState(instanceID, added, &data)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	if err := r.client.WaitForDatabaseReplicaReady(ctx, instanceID, newest.ReplicaIndex, createTimeout); err != nil {
+	if err := r.client.WaitForDatabaseReplicaReady(ctx, instanceID, added.NodeID, createTimeout); err != nil {
 		resp.Diagnostics.AddError(
 			"Database replica failed to become ready",
-			fmt.Sprintf("Replica %s:%d did not become ready: %s", instanceID, newest.ReplicaIndex, err),
+			fmt.Sprintf("Replica %s:%d did not become ready: %s", instanceID, added.ReplicaIndex, err),
 		)
 		return
 	}
 
-	replica, err := r.client.FindDatabaseReplica(ctx, instanceID, newest.ReplicaIndex)
+	replica, err := r.client.FindDatabaseReplicaByNodeID(ctx, instanceID, added.NodeID)
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to read replica after creation", err.Error())
 		return
@@ -176,15 +179,46 @@ func (r *DatabaseReplicaResource) Read(ctx context.Context, req resource.ReadReq
 	}
 
 	instanceID := data.DatabaseInstanceID.ValueString()
-	idx := int(data.ReplicaIndex.ValueInt64())
+	nodeID := data.NodeID.ValueString()
 
-	replica, err := r.client.FindDatabaseReplica(ctx, instanceID, idx)
+	list, err := r.client.ListDatabaseReplicas(ctx, instanceID)
 	if err != nil {
 		if client.IsNotFound(err) {
 			resp.State.RemoveResource(ctx)
 			return
 		}
 		resp.Diagnostics.AddError("Failed to read database replica", err.Error())
+		return
+	}
+
+	var replica *client.DatabaseReplica
+	if nodeID == "" {
+		// Just imported: the index is all there is.
+		for i := range list.Replicas {
+			if list.Replicas[i].Live() && int64(list.Replicas[i].ReplicaIndex) == data.ReplicaIndex.ValueInt64() {
+				replica = &list.Replicas[i]
+				break
+			}
+		}
+	} else {
+		replica = list.Replica(nodeID)
+	}
+
+	if replica == nil {
+		if nodeID != "" && list.Master.NodeID == nodeID {
+			resp.Diagnostics.AddWarning(
+				"Database replica is now the primary",
+				fmt.Sprintf("A failover promoted node %s of database %s. It stays in state, so that Terraform does not add another replica.", nodeID, instanceID),
+			)
+			return
+		}
+		if nodeID != "" {
+			resp.Diagnostics.AddWarning(
+				"Database replica is gone",
+				fmt.Sprintf("Node %s of database %s no longer exists. If the database replaced it with a new server, import that one instead of applying, which would add one more.", nodeID, instanceID),
+			)
+		}
+		resp.State.RemoveResource(ctx)
 		return
 	}
 
@@ -225,12 +259,35 @@ func (r *DatabaseReplicaResource) Delete(ctx context.Context, req resource.Delet
 	instanceID := data.DatabaseInstanceID.ValueString()
 	idx := int(data.ReplicaIndex.ValueInt64())
 
+	before, err := r.client.ListDatabaseReplicas(ctx, instanceID)
+	if err != nil {
+		if client.IsNotFound(err) {
+			return
+		}
+		resp.Diagnostics.AddError("Failed to delete database replica", err.Error())
+		return
+	}
+
+	// Send the node's index of today. A node that is already gone leaves nothing
+	// to remove, and its old index may belong to another replica by now.
+	nodeID := data.NodeID.ValueString()
+	if current := before.Replica(nodeID); current != nil {
+		idx = current.ReplicaIndex
+	} else if nodeID != "" && before.Master.NodeID != nodeID {
+		return
+	}
+
 	if err := r.client.DeleteDatabaseReplica(ctx, instanceID, idx); err != nil {
 		if client.IsNotFound(err) {
 			return
 		}
 		resp.Diagnostics.AddError("Failed to delete database replica", err.Error())
 		return
+	}
+
+	// Removal is asynchronous, and a create must not mistake the leaving server for a present one.
+	if err := r.client.WaitForDatabaseReplicaRemoved(ctx, instanceID, nodeID, before.LiveCount(), deleteTimeout); err != nil {
+		resp.Diagnostics.AddError("Database replica was not removed", err.Error())
 	}
 }
 

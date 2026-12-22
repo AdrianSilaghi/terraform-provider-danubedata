@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"testing"
+	"time"
 )
 
 func TestClient_ListDatabaseReplicas(t *testing.T) {
@@ -68,27 +69,36 @@ func TestClient_AddDatabaseReplicas(t *testing.T) {
 		}
 
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(addDatabaseReplicasResponse{
-			Message: "Replicas added",
-			Replicas: []DatabaseReplica{
-				{Name: "db-123-r1", ReplicaIndex: 1, Status: "provisioning"},
-				{Name: "db-123-r2", ReplicaIndex: 2, Status: "provisioning"},
-			},
-		})
+		w.WriteHeader(http.StatusCreated)
+		// What the API sends: the scaling operation, not the replicas.
+		_, _ = w.Write([]byte(`{"message":"2 replicas added successfully","replicas":{"operation_id":"op-1","from_count":0,"to_count":2}}`))
 	})
 	defer server.Close()
 
 	c := newTestClient(server)
-	added, err := c.AddDatabaseReplicas(context.Background(), "db-123", AddDatabaseReplicasRequest{ReplicaCount: 2})
-
-	if err != nil {
+	if err := c.AddDatabaseReplicas(context.Background(), "db-123", AddDatabaseReplicasRequest{ReplicaCount: 2}); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if len(added) != 2 {
-		t.Fatalf("got %d replicas, want 2", len(added))
+}
+
+func TestClient_WaitForNewDatabaseReplica(t *testing.T) {
+	server := newTestServer(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"master":{"node_id":"old-primary-now-master"},"replicas":[
+			{"node_id":"known","replica_index":1,"status":"Running"},
+			{"node_id":"member","replica_index":9,"status":"Running","replication_role":"group_secondary"},
+			{"node_id":"revived","replica_index":2,"status":"Pending"},
+			{"node_id":"gone","replica_index":7,"status":"Terminated"}]}`))
+	})
+	defer server.Close()
+
+	// "revived" had a terminated row before: MariaDB and MySQL reuse a removed server's name.
+	before := &DatabaseReplicaList{
+		Master:   DatabaseReplicaMaster{NodeID: "old-primary-now-master"},
+		Replicas: []DatabaseReplica{{NodeID: "known", Status: "Running"}, {NodeID: "revived", Status: "Terminated"}},
 	}
-	if added[0].ReplicaIndex != 1 {
-		t.Errorf("added[0].ReplicaIndex = %v, want 1", added[0].ReplicaIndex)
+	got, err := newTestClient(server).WaitForNewDatabaseReplica(context.Background(), "db", before, time.Second)
+	if err != nil || got.NodeID != "revived" {
+		t.Fatalf("new replica = %+v, %v", got, err)
 	}
 }
 

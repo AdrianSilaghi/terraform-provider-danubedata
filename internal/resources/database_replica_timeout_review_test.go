@@ -24,7 +24,7 @@ func TestUnitDatabaseReplicaResource_TimeoutChangePersists(t *testing.T) {
 			creates++
 			created = true
 			w.WriteHeader(http.StatusCreated)
-			_ = json.NewEncoder(w).Encode(map[string]interface{}{"replicas": []interface{}{replica}})
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{"replicas": map[string]interface{}{"operation_id": "op-1"}})
 		case "GET /database/db-1/replicas":
 			items := []interface{}{}
 			if created {

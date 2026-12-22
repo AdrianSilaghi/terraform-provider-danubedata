@@ -38,6 +38,11 @@ func TestResourceCreateAndUpdateRefusals(t *testing.T) {
 			t.Run(tc.name+"/create/"+strconv.Itoa(status), func(t *testing.T) {
 				var requests atomic.Int64
 				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					if tc.name == "database_replica" && r.Method == http.MethodGet {
+						// Create lists the replicas before it adds one.
+						_ = json.NewEncoder(w).Encode(map[string]any{"replicas": []any{}})
+						return
+					}
 					requests.Add(1)
 					if r.Method != http.MethodPost {
 						t.Errorf("create used %s, want POST", r.Method)

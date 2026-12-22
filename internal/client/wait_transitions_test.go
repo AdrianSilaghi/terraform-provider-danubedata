@@ -52,8 +52,8 @@ func TestWaitersObserveNextPoll(t *testing.T) {
 		{"database snapshot", snapshotStateBody("creating"), snapshotStateBody("ready"), func(c *Client) error {
 			return c.WaitForDatabaseSnapshotStatus(context.Background(), 1, "ready", 20*time.Second)
 		}},
-		{"replica", `{"replicas":[{"replica_index":1,"status":"creating","ready":false}]}`, `{"replicas":[{"replica_index":1,"status":"running","ready":true}]}`, func(c *Client) error {
-			return c.WaitForDatabaseReplicaReady(context.Background(), "id", 1, 20*time.Second)
+		{"replica", `{"replicas":[{"node_id":"n1","status":"Pending","ready":false}]}`, `{"replicas":[{"node_id":"n1","status":"Running","ready":true}]}`, func(c *Client) error {
+			return c.WaitForDatabaseReplicaReady(context.Background(), "id", "n1", 20*time.Second)
 		}},
 	}
 	var wg sync.WaitGroup
@@ -141,8 +141,8 @@ func TestWaitersSurfacePollFailures(t *testing.T) {
 		{"serverless failure", waitStateBody("creating"), waitStateBody("failed"), http.StatusOK, func(c *Client) error {
 			return c.WaitForServerlessStatus(context.Background(), "id", "ready", 20*time.Second)
 		}, func(err error) bool { return err != nil && strings.Contains(err.Error(), "error state") }},
-		{"replica failure", `{"replicas":[{"replica_index":1,"status":"creating"}]}`, `{"replicas":[{"replica_index":1,"status":"failed"}]}`, http.StatusOK, func(c *Client) error {
-			return c.WaitForDatabaseReplicaReady(context.Background(), "id", 1, 20*time.Second)
+		{"replica failure", `{"replicas":[{"node_id":"n1","status":"Pending"}]}`, `{"replicas":[{"node_id":"n1","status":"Failed"}]}`, http.StatusOK, func(c *Client) error {
+			return c.WaitForDatabaseReplicaReady(context.Background(), "id", "n1", 20*time.Second)
 		}, func(err error) bool { return err != nil && strings.Contains(err.Error(), "error state") }},
 		{"snapshot failure", snapshotStateBody("creating"), snapshotStateBody("restore_failed"), http.StatusOK, func(c *Client) error {
 			return c.WaitForCacheSnapshotStatus(context.Background(), 1, "ready", 20*time.Second)

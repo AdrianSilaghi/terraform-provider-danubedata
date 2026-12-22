@@ -28,7 +28,7 @@ func TestWaitersHonorShortTimeout(t *testing.T) {
 		},
 		"database deletion": func(ctx context.Context) error { return c.WaitForDatabaseDeletion(ctx, "id", 20*time.Millisecond) },
 		"replica readiness": func(ctx context.Context) error {
-			return c.WaitForDatabaseReplicaReady(ctx, "id", 1, 20*time.Millisecond)
+			return c.WaitForDatabaseReplicaReady(ctx, "id", "n1", 20*time.Millisecond)
 		},
 		"bucket status": func(ctx context.Context) error {
 			return c.WaitForStorageBucketStatus(ctx, "id", "ready", 20*time.Millisecond)
@@ -111,12 +111,12 @@ func TestDeletionWaitersCheckMissingImmediately(t *testing.T) {
 
 func TestReplicaWaiterChecksReadyImmediately(t *testing.T) {
 	server := newTestServer(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`{"replicas":[{"replica_index":2,"status":"running","ready":true}]}`))
+		_, _ = w.Write([]byte(`{"replicas":[{"node_id":"n2","status":"Running","ready":true}]}`))
 	})
 	defer server.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 250*time.Millisecond)
 	defer cancel()
-	if err := newTestClient(server).WaitForDatabaseReplicaReady(ctx, "id", 2, time.Second); err != nil {
+	if err := newTestClient(server).WaitForDatabaseReplicaReady(ctx, "id", "n2", time.Second); err != nil {
 		t.Fatalf("ready replica still waited for a poll tick: %v", err)
 	}
 }
