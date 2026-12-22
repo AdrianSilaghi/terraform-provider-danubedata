@@ -93,18 +93,19 @@ project, so a different `team_id` is refused with `403 Forbidden`.
 
 **Why set it.** Without `team_id`, an account-wide token follows the console:
 new resources are created in whichever project was selected last, and the
-listing data sources show that project's resources. From 2026-11-19, when
-project roles are enforced, a request acts on one project only, and a resource
-that belongs to any other project answers `404 Not Found`. Terraform reads that
-as a resource deleted outside Terraform: it drops the resource from state and
-plans to create it again. Applying that plan makes a second copy, while the
-original keeps running, and keeps being billed, in the other project.
+listing data sources show that project's resources. A request acts on one
+project only, and a resource that belongs to any other project answers
+`404 Not Found`. Terraform reads that as a resource deleted outside Terraform:
+it drops the resource from state and plans to create it again. Applying that
+plan makes a second copy, while the original keeps running, and keeps being
+billed, in the other project.
 
 **Several projects.** One provider block cannot switch projects. Declare one
 block per project with `alias`, and name it with `provider` on every resource
-and data source of that project. Reaching more than one project needs an
-account-wide token; each block reads it from `DANUBEDATA_API_TOKEN` unless you
-set `api_token`.
+and data source of that project. Each block needs a token that can reach its
+project. One token made with **All your projects** covers every block; it is
+read from `DANUBEDATA_API_TOKEN` unless you set `api_token`. Or set `api_token`
+in each block to a token made with **This project only** for that project.
 
 ```hcl
 provider "danubedata" {

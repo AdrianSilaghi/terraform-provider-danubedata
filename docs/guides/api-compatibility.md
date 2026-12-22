@@ -43,8 +43,8 @@ Use a project-locked API token or set provider `team_id` / environment variable
 takes precedence over the environment variable. Account-wide tokens without a
 project selection follow the account's current project. SSH keys are user-owned.
 
-Once project roles are enforced, a resource that belongs to another project
-than the one selected answers `404`. Terraform reads that as a resource deleted
+A resource that belongs to another project than the one selected answers
+`404`. Terraform reads that as a resource deleted
 outside Terraform, drops it from state and plans to create it again. One
 provider block acts on one project; use provider `alias` blocks for several. See
 [Selecting a project](../index.md#selecting-a-project).
