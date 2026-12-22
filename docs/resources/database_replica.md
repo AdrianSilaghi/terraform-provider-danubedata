@@ -116,6 +116,9 @@ terraform import danubedata_database_replica.read_1 9f8c2d14-3b7a-4e51-9c6d-2a1f
   `id`, can change.
 - After a failover the replica can become the primary. It stays in state, with a
   warning, so that Terraform does not add another one.
+- While the database is not running, the replica stays in state as last read, and
+  removing it is refused: start the database first. If you are deleting the
+  database too, run `terraform state rm` on the replica.
 - A replica that no longer exists is planned for creation. If the database
   replaced it with a new server by itself, import that one instead, or the apply
   adds one more.

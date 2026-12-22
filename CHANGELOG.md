@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-22
+
 ### Changed
 
 - Document project selection: set `team_id` / `DANUBEDATA_TEAM_ID` so a provider block acts on one project, and use provider `alias` blocks for several. Without it an account-wide token follows the console's current project, and a resource of another project answers 404, which Terraform reads as deleted outside Terraform.
@@ -17,6 +19,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `danubedata_database_replica` can create replicas again. The API answers an add with the scaling operation, which the provider could not read, so it failed after the replica had been requested and billed, without recording it. It now waits for the new replica to be listed.
 - `danubedata_database_replica` looks its replica up by `node_id` instead of `replica_index`, which another row can share. A replica promoted by a failover stays in state, and a removed one is planned for creation again.
 - Deleting a `danubedata_database_replica` waits until it is gone, and a replica that reports `Error` or `Failed` now ends the create wait.
+- While a database is not running, its replicas stay in state.
+
+### If creating a replica failed with 0.4.0 or earlier
+
+Each failed apply added one replica that runs, is billed and is not in Terraform state. After upgrading, and before the next apply:
+
+1. List the replicas of the database, with their index: `danube database replicas ls <database>`.
+2. To keep one, import it into the resource that should own it: `terraform import danubedata_database_replica.<name> <database_instance_id>:<replica_index>`.
+3. Remove the others: `danube database replicas rm <database> <replica_index>`, or the database's **Nodes** tab in the console. Only the newest replica can be removed, so repeat until as many are left as your configuration has.
 
 ## [0.4.0] - 2026-10-21
 
@@ -246,7 +257,8 @@ Unit-test fixtures were rewritten to encode the current API contract, so this cl
 - Example configurations for common use cases
 - Complete infrastructure example
 
-[Unreleased]: https://github.com/AdrianSilaghi/terraform-provider-danubedata/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/AdrianSilaghi/terraform-provider-danubedata/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/AdrianSilaghi/terraform-provider-danubedata/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/AdrianSilaghi/terraform-provider-danubedata/compare/v0.3.4...v0.4.0
 [0.3.4]: https://github.com/AdrianSilaghi/terraform-provider-danubedata/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/AdrianSilaghi/terraform-provider-danubedata/compare/v0.3.2...v0.3.3

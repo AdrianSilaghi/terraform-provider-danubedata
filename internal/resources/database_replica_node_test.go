@@ -21,6 +21,7 @@ import (
 type replicaAPI struct {
 	sync.Mutex
 	master   string
+	status   string // the database's; "" reads as running
 	replicas []map[string]interface{}
 	adds     int
 	deletes  int
@@ -39,6 +40,12 @@ func (a *replicaAPI) serve(t *testing.T) *httptest.Server {
 		defer a.Unlock()
 		w.Header().Set("Content-Type", "application/json")
 		switch r.Method + " " + r.URL.Path {
+		case "GET /database/db-1":
+			status := a.status
+			if status == "" {
+				status = "running"
+			}
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{"instance": map[string]interface{}{"id": "db-1", "status": status}})
 		case "GET /database/db-1/replicas":
 			_ = json.NewEncoder(w).Encode(map[string]interface{}{
 				"replicas": a.replicas, "master": map[string]interface{}{"node_id": a.master},
@@ -114,6 +121,44 @@ func TestUnitDatabaseReplicaResource_FollowsItsNode(t *testing.T) {
 	}
 }
 
+// Stopping a MariaDB database marks every node row terminated; the replicas come back with it.
+func TestUnitDatabaseReplicaResource_StoppedDatabaseKeepsItsReplicas(t *testing.T) {
+	api := &replicaAPI{master: "node-primary"}
+	server := api.serve(t)
+	defer server.Close()
+	stopped := func(rows ...map[string]interface{}) func() {
+		return func() {
+			api.set("node-primary", rows...)
+			api.Lock()
+			api.status = "stopped"
+			api.Unlock()
+		}
+	}
+
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: acctest.ProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{Config: replicaConfig(server.URL)},
+			// Listed as terminated, as the API does today.
+			{PreConfig: stopped(replicaRow("node-new", 1, "Terminated")), Config: replicaConfig(server.URL), PlanOnly: true},
+			// Not listed at all, as it will once the listing shows live rows only.
+			{PreConfig: stopped(), Config: replicaConfig(server.URL), PlanOnly: true},
+			{
+				PreConfig: func() {
+					api.set("node-primary", replicaRow("node-new", 1, "Running"))
+					api.Lock()
+					api.status = "running"
+					api.Unlock()
+				},
+				Config: replicaConfig(server.URL),
+			},
+		},
+	})
+	if api.adds != 1 {
+		t.Fatalf("replica added %d times, want once", api.adds)
+	}
+}
+
 func TestUnitDatabaseReplicaResource_TerminatedNodeIsGone(t *testing.T) {
 	api := &replicaAPI{master: "node-primary"}
 	server := api.serve(t)
@@ -133,27 +178,30 @@ func TestUnitDatabaseReplicaResource_TerminatedNodeIsGone(t *testing.T) {
 	})
 }
 
-// Without a refresh, state still names a node that is gone and whose index another replica has.
-func TestUnitDatabaseReplicaResource_DeleteOfAGoneNodeRemovesNothing(t *testing.T) {
-	api := &replicaAPI{master: "node-primary", replicas: []map[string]interface{}{replicaRow("node-other", 1, "Running")}}
-	server := api.serve(t)
-	defer server.Close()
+// Without a refresh, state still names a node that is not listed. Its index may be another
+// replica's by now, and removing from a stopped database would start it: nothing is sent.
+func TestUnitDatabaseReplicaResource_DeleteOfAnUnlistedNodeSendsNothing(t *testing.T) {
+	for status, wantError := range map[string]bool{"running": false, "stopped": true} {
+		api := &replicaAPI{master: "node-primary", status: status, replicas: []map[string]interface{}{replicaRow("node-other", 1, "Running")}}
+		server := api.serve(t)
+		defer server.Close()
 
-	ctx := context.Background()
-	target := resources.NewDatabaseReplicaResource()
-	var schema frameworkResource.SchemaResponse
-	target.Schema(ctx, frameworkResource.SchemaRequest{}, &schema)
-	target.(frameworkResource.ResourceWithConfigure).Configure(ctx, frameworkResource.ConfigureRequest{
-		ProviderData: client.New(client.Config{BaseURL: server.URL, APIToken: "test-token"}),
-	}, &frameworkResource.ConfigureResponse{})
+		ctx := context.Background()
+		target := resources.NewDatabaseReplicaResource()
+		var schema frameworkResource.SchemaResponse
+		target.Schema(ctx, frameworkResource.SchemaRequest{}, &schema)
+		target.(frameworkResource.ResourceWithConfigure).Configure(ctx, frameworkResource.ConfigureRequest{
+			ProviderData: client.New(client.Config{BaseURL: server.URL, APIToken: "test-token"}),
+		}, &frameworkResource.ConfigureResponse{})
 
-	state := newAPIFailureState(t, ctx, schema.Schema, map[string]any{
-		"database_instance_id": "db-1", "node_id": "node-gone", "replica_index": int64(1),
-	})
-	resp := &frameworkResource.DeleteResponse{State: state}
-	target.Delete(ctx, frameworkResource.DeleteRequest{State: tfsdk.State{Schema: schema.Schema, Raw: state.Raw}}, resp)
+		state := newAPIFailureState(t, ctx, schema.Schema, map[string]any{
+			"database_instance_id": "db-1", "node_id": "node-gone", "replica_index": int64(1),
+		})
+		resp := &frameworkResource.DeleteResponse{State: state}
+		target.Delete(ctx, frameworkResource.DeleteRequest{State: tfsdk.State{Schema: schema.Schema, Raw: state.Raw}}, resp)
 
-	if resp.Diagnostics.HasError() || api.deletes != 0 {
-		t.Fatalf("deletes = %d, diagnostics = %v", api.deletes, resp.Diagnostics)
+		if resp.Diagnostics.HasError() != wantError || api.deletes != 0 {
+			t.Fatalf("%s: deletes = %d, diagnostics = %v", status, api.deletes, resp.Diagnostics)
+		}
 	}
 }

@@ -213,6 +213,19 @@ func (r *DatabaseReplicaResource) Read(ctx context.Context, req resource.ReadReq
 			return
 		}
 		if nodeID != "" {
+			running, err := r.databaseRunning(ctx, instanceID)
+			if err != nil {
+				if client.IsNotFound(err) {
+					resp.State.RemoveResource(ctx)
+					return
+				}
+				resp.Diagnostics.AddError("Failed to read database replica", err.Error())
+				return
+			}
+			// A stopped database lists no live replica; they come back when it starts.
+			if !running {
+				return
+			}
 			resp.Diagnostics.AddWarning(
 				"Database replica is gone",
 				fmt.Sprintf("Node %s of database %s no longer exists. If the database replaced it with a new server, import that one instead of applying, which would add one more.", nodeID, instanceID),
@@ -224,6 +237,14 @@ func (r *DatabaseReplicaResource) Read(ctx context.Context, req resource.ReadReq
 
 	r.mapReplicaToState(instanceID, replica, &data)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+}
+
+func (r *DatabaseReplicaResource) databaseRunning(ctx context.Context, instanceID string) (bool, error) {
+	database, err := r.client.GetDatabase(ctx, instanceID)
+	if err != nil {
+		return false, err
+	}
+	return strings.EqualFold(database.Status, "running"), nil
 }
 
 func (r *DatabaseReplicaResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -268,13 +289,29 @@ func (r *DatabaseReplicaResource) Delete(ctx context.Context, req resource.Delet
 		return
 	}
 
-	// Send the node's index of today. A node that is already gone leaves nothing
-	// to remove, and its old index may belong to another replica by now.
+	// Send the node's index of today.
 	nodeID := data.NodeID.ValueString()
 	if current := before.Replica(nodeID); current != nil {
 		idx = current.ReplicaIndex
-	} else if nodeID != "" && before.Master.NodeID != nodeID {
-		return
+	} else if nodeID != "" {
+		running, err := r.databaseRunning(ctx, instanceID)
+		switch {
+		case client.IsNotFound(err):
+			return
+		case err != nil:
+			resp.Diagnostics.AddError("Failed to delete database replica", err.Error())
+			return
+		case !running:
+			// Removing now would start some databases, and doing nothing would bring the replica back.
+			resp.Diagnostics.AddError(
+				"Cannot remove a replica of a database that is not running",
+				fmt.Sprintf("Start database %s first. If you are deleting the database itself, remove this resource with `terraform state rm`.", instanceID),
+			)
+			return
+		case before.Master.NodeID != nodeID:
+			// Already gone, and its old index may belong to another replica by now.
+			return
+		}
 	}
 
 	if err := r.client.DeleteDatabaseReplica(ctx, instanceID, idx); err != nil {
@@ -302,8 +339,8 @@ func (r *DatabaseReplicaResource) ImportState(ctx context.Context, req resource.
 		return
 	}
 	idx, err := strconv.Atoi(parts[1])
-	if err != nil || idx < 1 {
-		resp.Diagnostics.AddError("Invalid replica_index in import ID", "replica_index must be a positive integer")
+	if err != nil || idx < 0 {
+		resp.Diagnostics.AddError("Invalid replica_index in import ID", "replica_index must be 0 or a positive integer")
 		return
 	}
 
