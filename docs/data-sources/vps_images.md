@@ -32,13 +32,13 @@ output "ubuntu_images" {
 data "danubedata_vps_images" "all" {}
 
 locals {
-  ubuntu_lts = [for img in data.danubedata_vps_images.all.images : img if img.distro == "ubuntu" && can(regex("LTS", img.label))]
-  latest_ubuntu = local.ubuntu_lts[length(local.ubuntu_lts) - 1]
+  ubuntu_lts    = [for img in data.danubedata_vps_images.all.images : img.id if img.distro == "ubuntu" && can(regex("LTS", img.label))]
+  latest_ubuntu = reverse(sort(local.ubuntu_lts))[0]
 }
 
 resource "danubedata_vps" "server" {
   name        = "web-server"
-  image       = local.latest_ubuntu.id
+  image       = local.latest_ubuntu
   datacenter  = "fsn1"
   cpu_platform = "amd"
   auth_method = "ssh_key"
