@@ -2,8 +2,9 @@
 
 Lists all static sites for a given team.
 
-Unlike the other data sources, which operate on the API token owner's current
-team, this one takes an explicit `team_id`.
+Unlike the other project data sources, which operate on the project the provider
+is set to (see [Selecting a project](../index.md#selecting-a-project)), this one
+takes an explicit `team_id`.
 
 ## Example Usage
 
