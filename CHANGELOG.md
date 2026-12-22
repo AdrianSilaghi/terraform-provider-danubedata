@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Use the published provider with OpenTofu or Terraform through the explicit Terraform Registry address.
 - Deploy the companion DanubeData API before releasing this provider. It exposes pool and firewall membership, MySQL HA, notification identity, cache and database overrides, and VPS settings. It also accepts the automated snapshot preference when creating a VPS.
 
+### Changed
+
+- Document project selection: set `team_id` / `DANUBEDATA_TEAM_ID` so a provider block acts on one project, and use provider `alias` blocks for several. Without it an account-wide token follows the console's current project, and a resource of another project answers 404, which Terraform reads as deleted outside Terraform.
+- Correct the `danubedata_static_sites` page, which said the other project data sources use the token owner's current team; they use the project the provider is set to.
+
 ## [0.4.0] - 2026-10-21
 
 ### Breaking changes
