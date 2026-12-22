@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/AdrianSilaghi/terraform-provider-danubedata/internal/client"
+	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -23,6 +25,7 @@ type queueModel struct {
 	Name          types.String `tfsdk:"name"`
 	Broker        types.String `tfsdk:"broker"`
 	Version       types.String `tfsdk:"version"`
+	Brokers       types.Int64  `tfsdk:"broker_count"`
 	Profile       types.String `tfsdk:"resource_profile"`
 	Datacenter    types.String `tfsdk:"datacenter"`
 	Status        types.String `tfsdk:"status"`
@@ -54,8 +57,9 @@ func (r *QueueResource) Schema(ctx context.Context, req resource.SchemaRequest, 
 		"version":                     schema.StringAttribute{Optional: true, Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIfConfigured()}},
 		"datacenter":                  schema.StringAttribute{Optional: true, Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIfConfigured()}},
 		"status":                      schema.StringAttribute{Computed: true},
+		"broker_count":                schema.Int64Attribute{Optional: true, Computed: true, Description: "Kafka brokers: 1 (default) or 3. Changing it replaces the cluster. Three brokers are in early access.", Validators: []validator.Int64{int64validator.OneOf(1, 3)}, PlanModifiers: []planmodifier.Int64{int64planmodifier.UseStateForUnknown(), int64planmodifier.RequiresReplaceIfConfigured()}},
 		"configuration_json":          schema.StringAttribute{Optional: true, Description: "RabbitMQ settings encoded as a JSON object. Removing configured settings resets overrides."},
-		"automated_snapshots_enabled": schema.BoolAttribute{Optional: true, Computed: true, Description: "RabbitMQ automatic snapshots."},
+		"automated_snapshots_enabled": schema.BoolAttribute{Optional: true, Computed: true, Description: "Automated daily snapshots. A three-broker Kafka cluster has none."},
 	}}
 }
 func (r *QueueResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
@@ -64,8 +68,11 @@ func (r *QueueResource) ValidateConfig(ctx context.Context, req resource.Validat
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	if m.Broker.ValueString() == "kafka" && (!m.Configuration.IsNull() || !m.Snapshots.IsNull()) {
-		resp.Diagnostics.AddError("Unsupported Kafka settings", "Broker configuration and automated snapshots may only be set for RabbitMQ.")
+	if m.Broker.ValueString() == "kafka" && !m.Configuration.IsNull() {
+		resp.Diagnostics.AddError("Unsupported Kafka settings", "Broker configuration may only be set for RabbitMQ.")
+	}
+	if m.Broker.ValueString() == "rabbitmq" && m.Brokers.ValueInt64() > 1 {
+		resp.Diagnostics.AddAttributeError(path.Root("broker_count"), "Unsupported RabbitMQ settings", "Only a Kafka cluster has more than one broker.")
 	}
 	if !m.Configuration.IsNull() && !m.Configuration.IsUnknown() {
 		var obj map[string]json.RawMessage
@@ -74,22 +81,15 @@ func (r *QueueResource) ValidateConfig(ctx context.Context, req resource.Validat
 		}
 	}
 }
-func (r *QueueResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
-	if req.Plan.Raw.IsNull() || req.State.Raw.IsNull() {
-		return
-	}
-	var old, m queueModel
-	resp.Diagnostics.Append(req.Plan.Get(ctx, &m)...)
-	resp.Diagnostics.Append(req.State.Get(ctx, &old)...)
-	if old.Broker.ValueString() == "kafka" && m.Broker.ValueString() == "kafka" && !m.Profile.IsUnknown() && !m.Profile.Equal(old.Profile) {
-		resp.Diagnostics.AddAttributeError(path.Root("resource_profile"), "Kafka plans cannot be resized", "Create a separate cluster to migrate data before retiring this cluster.")
-	}
-}
 func (m *queueModel) refresh(q *client.Queue) {
 	m.ID = types.StringValue(q.ID)
 	m.Name = types.StringValue(q.Name)
 	m.Broker = types.StringValue(q.Broker)
 	m.Version = types.StringValue(q.Version)
+	m.Brokers = types.Int64Null()
+	if q.Brokers > 0 {
+		m.Brokers = types.Int64Value(q.Brokers)
+	}
 	m.Profile = types.StringValue(q.Profile)
 	m.Datacenter = types.StringValue(q.Datacenter)
 	m.Status = types.StringValue(q.Status)
@@ -114,7 +114,7 @@ func (r *QueueResource) Create(ctx context.Context, req resource.CreateRequest, 
 		return
 	}
 	settings, snap := m.Configuration, m.Snapshots
-	q, e := r.client.CreateQueue(ctx, client.QueueCreate{Name: m.Name.ValueString(), Broker: m.Broker.ValueString(), Profile: m.Profile.ValueString(), Version: m.Version.ValueString(), Datacenter: m.Datacenter.ValueString()})
+	q, e := r.client.CreateQueue(ctx, client.QueueCreate{Name: m.Name.ValueString(), Broker: m.Broker.ValueString(), Profile: m.Profile.ValueString(), Version: m.Version.ValueString(), Datacenter: m.Datacenter.ValueString(), Brokers: m.Brokers.ValueInt64()})
 	if e != nil {
 		resp.Diagnostics.AddError("Create queue", e.Error())
 		return
@@ -126,7 +126,7 @@ func (r *QueueResource) Create(ctx context.Context, req resource.CreateRequest, 
 		resp.Diagnostics.AddError("Provision queue", e.Error())
 		return
 	}
-	if m.Broker.ValueString() == "rabbitmq" && (!settings.IsNull() || (!snap.IsNull() && !snap.IsUnknown() && snap.ValueBool() != q.Snapshots)) {
+	if !settings.IsNull() || (!snap.IsNull() && !snap.IsUnknown() && snap.ValueBool() != q.Snapshots) {
 		patch := client.QueueUpdate{}
 		if !settings.IsNull() {
 			patch.Configuration = json.RawMessage(settings.ValueString())
@@ -186,6 +186,13 @@ func (r *QueueResource) Update(ctx context.Context, req resource.UpdateRequest, 
 	if e != nil {
 		resp.Diagnostics.AddError("Update queue", e.Error())
 		return
+	}
+	// A Kafka plan change rolls the broker; report its outcome, not only that it was accepted.
+	if patch.Profile != "" && m.Broker.ValueString() == "kafka" {
+		if q, e = r.client.WaitQueue(ctx, old.ID.ValueString(), "running"); e != nil {
+			resp.Diagnostics.AddError("Change Kafka plan", e.Error())
+			return
+		}
 	}
 	m.refresh(q)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)

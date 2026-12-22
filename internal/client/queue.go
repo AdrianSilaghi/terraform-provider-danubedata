@@ -15,6 +15,7 @@ type Queue struct {
 	Version       string          `json:"version"`
 	Profile       string          `json:"resource_profile"`
 	Datacenter    string          `json:"datacenter"`
+	Brokers       int64           `json:"broker_count"`
 	Status        string          `json:"status"`
 	Configuration json.RawMessage `json:"configuration"`
 	Snapshots     bool            `json:"automated_snapshots_enabled"`
@@ -25,6 +26,7 @@ type QueueCreate struct {
 	Profile    string `json:"resource_profile"`
 	Version    string `json:"version,omitempty"`
 	Datacenter string `json:"datacenter,omitempty"`
+	Brokers    int64  `json:"broker_count,omitempty"`
 }
 type QueueUpdate struct {
 	Profile       string          `json:"resource_profile,omitempty"`

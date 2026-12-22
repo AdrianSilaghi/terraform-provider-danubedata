@@ -95,8 +95,8 @@ resource "danubedata_serverless" "webhook" {
 ### Required
 
 * `name` - Name of the serverless container. Can be changed in place.
-* `slug` - DNS label, unique within the project. Changing this replaces the
-  container.
+* `slug` - DNS label, unique within the project, starting with a letter.
+  Changing this replaces the container.
 * `deployment_type` - Deployment type. One of:
   - `docker_image` - deploy a pre-built image
   - `git_repository` - build from a Git repository

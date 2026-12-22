@@ -7,7 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- Manage Kafka queues, SCRAM users and ACLs, and schema registry settings. Queue resources also support RabbitMQ.
+- Manage Kafka queues, SCRAM users and ACLs, and schema registry settings. Queue resources also support RabbitMQ. Kafka clusters support `broker_count`, in-place plan changes and automated snapshots.
+- Refuse during planning what the API refuses: more than 50 firewall rules, more than 100 `source_ips` in a rule, and a serverless `slug` that does not start with a letter.
 - Manage Kubernetes clusters and pools, managed apps, floating IPs, VPS volumes, firewall attachments, MySQL high availability, serverless schedules and volumes, bucket policies, project settings, registry credentials, uptime checks and alert rules.
 - Use the published provider with OpenTofu or Terraform through the explicit Terraform Registry address.
 - Deploy the companion DanubeData API before releasing this provider. It exposes pool and firewall membership, MySQL HA, notification identity, cache and database overrides, and VPS settings. It also accepts the automated snapshot preference when creating a VPS.

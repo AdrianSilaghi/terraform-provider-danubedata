@@ -116,7 +116,7 @@ func (r *ServerlessResource) Schema(ctx context.Context, req resource.SchemaRequ
 				Description:   "DNS label for this container, unique within the project.",
 				Required:      true,
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
-				Validators:    []validator.String{stringvalidator.LengthAtMost(63), stringvalidator.RegexMatches(regexp.MustCompile(`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`), "lowercase letters, digits, and interior hyphens only")},
+				Validators:    []validator.String{stringvalidator.LengthAtMost(63), stringvalidator.RegexMatches(regexp.MustCompile(`^[a-z]([-a-z0-9]*[a-z0-9])?$`), "must be lowercase letters, digits, and interior hyphens, starting with a letter")},
 			},
 			"status": schema.StringAttribute{
 				Description: "Current status of the serverless container.",

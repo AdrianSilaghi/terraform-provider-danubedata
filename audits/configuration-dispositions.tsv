@@ -59,6 +59,11 @@ POST /parameter-groups	mapped	internal/resources/parameter_group_resource.go via
 DELETE /parameter-groups/{parameterGroup}	mapped	internal/resources/parameter_group_resource.go via DeleteParameterGroup
 PUT /parameter-groups/{parameterGroup}	mapped	internal/resources/parameter_group_resource.go via UpdateParameterGroup
 POST /parameter-groups/{parameterGroup}/clone	operation	An imperative command with no independent desired-state lifecycle.
+POST /private-networks	unsupported	No private_network resource yet. Manage the network in the console or API; firewall rules can name its ID as a private_network source.
+DELETE /private-networks/{privateNetwork}	unsupported	No private_network resource yet. Manage the network in the console or API; firewall rules can name its ID as a private_network source.
+POST /private-networks/{privateNetwork}/attachments	unsupported	No private_network_attachment resource yet. Attach and detach in the console or API; an attachment may wait for a VPS power cycle.
+DELETE /private-networks/{privateNetwork}/attachments/{attachment}	unsupported	No private_network_attachment resource yet. Attach and detach in the console or API; an attachment may wait for a VPS power cycle.
+POST /private-networks/{privateNetwork}/attachments/{attachment}/retry	operation	An imperative command with no independent desired-state lifecycle.
 POST /projects	mapped	internal/resources/project.go via CreateProject
 DELETE /projects/{team}	mapped	internal/resources/project.go via DeleteProject
 PATCH /projects/{team}	mapped	internal/resources/project.go via RenameProject
@@ -66,11 +71,24 @@ POST /projects/{team}/invitations	operation	Invitation delivery requires accepta
 DELETE /projects/{team}/members/{user}	workflow	Member removal is an account action. Membership creation requires a separate user to accept an invitation.
 POST /queue	mapped	internal/resources/queue_resource.go via CreateQueue
 DELETE /queue/{queueInstance}	mapped	internal/resources/queue_resource.go via DeleteQueue
-PUT /queue/{queueInstance}	mapped	queue manages the broker profile and supported broker settings. RabbitMQ accepts configuration_json and automated snapshots; Kafka rejects those settings.
+PUT /queue/{queueInstance}	mapped	queue manages the broker profile and supported broker settings. A running Kafka cluster can move to a plan with at least as much storage; the broker count is fixed at creation. Both brokers accept automated snapshots; configuration_json is RabbitMQ only.
 POST /queue/{queueInstance}/kafka-users	mapped	kafka_user owns a principal and its ACL rules. The password is only available on creation.
 DELETE /queue/{queueInstance}/kafka-users/{kafkaUser}	mapped	internal/resources/kafka_user.go via DeleteKafkaUser
 PUT /queue/{queueInstance}/kafka-users/{kafkaUser}	mapped	kafka_user reconciles ACLs. Password rotation is an independent operation.
 POST /queue/{queueInstance}/kafka-users/{kafkaUser}/rotate-password	operation	An imperative command with no independent desired-state lifecycle.
+DELETE /queue/{queueInstance}/kafka/consumer-groups/{group}	operation	Deletes the offsets that running consumers created. Terraform does not own consumer groups.
+POST /queue/{queueInstance}/kafka/consumer-groups/{group}/reset-offsets	operation	An imperative command with no independent desired-state lifecycle.
+DELETE /queue/{queueInstance}/kafka/schemas/subjects/{subject}	unsupported	No Kafka schema resource yet. kafka_schema_registry only enables the registry; register and configure subjects through the registry or the API.
+POST /queue/{queueInstance}/kafka/schemas/subjects/{subject}/compatibility	operation	A check that changes nothing.
+PUT /queue/{queueInstance}/kafka/schemas/subjects/{subject}/config	unsupported	No Kafka schema resource yet. kafka_schema_registry only enables the registry; register and configure subjects through the registry or the API.
+POST /queue/{queueInstance}/kafka/schemas/subjects/{subject}/versions	unsupported	No Kafka schema resource yet. kafka_schema_registry only enables the registry; register and configure subjects through the registry or the API.
+DELETE /queue/{queueInstance}/kafka/schemas/subjects/{subject}/versions/{version}	unsupported	No Kafka schema resource yet. kafka_schema_registry only enables the registry; register and configure subjects through the registry or the API.
+POST /queue/{queueInstance}/kafka/studio	operation	An imperative command with no independent desired-state lifecycle.
+POST /queue/{queueInstance}/kafka/topics	unsupported	No kafka_topic resource yet. Manage topics in the console, API or a Kafka client.
+DELETE /queue/{queueInstance}/kafka/topics/{topic}	unsupported	No kafka_topic resource yet. Manage topics in the console, API or a Kafka client.
+PATCH /queue/{queueInstance}/kafka/topics/{topic}	unsupported	No kafka_topic resource yet. Manage topics in the console, API or a Kafka client.
+POST /queue/{queueInstance}/kafka/topics/{topic}/messages	operation	Produces a record. Message data is not configuration and is not suitable for Terraform.
+POST /queue/{queueInstance}/kafka/topics/{topic}/purge	operation	Deletes records. A destructive command with no desired state.
 DELETE /queue/{queueInstance}/schema-registry	mapped	internal/resources/kafka_schema_registry.go via DisableKafkaSchemaRegistry
 POST /queue/{queueInstance}/schema-registry	mapped	internal/resources/kafka_schema_registry.go via EnableKafkaSchemaRegistry
 POST /queue/{queueInstance}/schema-registry/rotate-password	operation	An imperative command with no independent desired-state lifecycle.
@@ -85,7 +103,7 @@ POST /resource-alerts/rules	mapped	resource_alert_rule manages selector and nume
 DELETE /resource-alerts/rules/{rule}	mapped	internal/resources/monitoring.go via DeleteMonitoring
 PUT /resource-alerts/rules/{rule}	mapped	internal/resources/monitoring.go via UpdateMonitoring
 PATCH /resource-alerts/rules/{rule}/enabled	mapped	internal/resources/monitoring.go via SetMonitoringEnabled
-POST /serverless	alternative-input	Volume uses the separately managed serverless_volume resource. Git credential values are rejected while the API discards them.
+POST /serverless	alternative-input	Volume uses the separately managed serverless_volume resource. Git credential values are rejected while the API discards them. The provider requires slug although the API can derive one from name.
 DELETE /serverless/{serverlessContainer}	mapped	internal/resources/serverless_resource.go via DeleteServerless
 PUT /serverless/{serverlessContainer}	api-limited	Slug and deployment type changes require replacement. Private git credentials cannot be persisted by this API.
 POST /serverless/{serverlessContainer}/builds/{build}/cancel	operation	An imperative command with no independent desired-state lifecycle.
@@ -114,9 +132,14 @@ POST /snapshots/database/{databaseSnapshot}/restore	operation	An imperative comm
 POST /snapshots/vps	mapped	internal/resources/vps_snapshot_resource.go via CreateVpsSnapshot
 DELETE /snapshots/vps/{vpsSnapshot}	mapped	internal/resources/vps_snapshot_resource.go via DeleteVpsSnapshot
 POST /snapshots/vps/{vpsSnapshot}/clone	operation	An imperative command with no independent desired-state lifecycle.
+DELETE /snapshots/vps/{vpsSnapshot}/keep	unsupported	vps_snapshot does not manage the keep flag yet. Set it in the console or API. A kept snapshot outlives its VPS and stays billed; destroying the vps_snapshot resource still deletes it.
+PUT /snapshots/vps/{vpsSnapshot}/keep	unsupported	vps_snapshot does not manage the keep flag yet. Set it in the console or API. A kept snapshot outlives its VPS and stays billed; destroying the vps_snapshot resource still deletes it.
 POST /snapshots/vps/{vpsSnapshot}/restore	operation	An imperative command with no independent desired-state lifecycle.
 POST /ssh-keys	mapped	internal/resources/ssh_key_resource.go via CreateSshKey
 DELETE /ssh-keys/{sshKey}	mapped	internal/resources/ssh_key_resource.go via DeleteSshKey
+POST /startup-scripts	unsupported	No startup_script resource yet. The published VPS create request takes no startup script, so a managed script could not be applied to a danubedata_vps.
+DELETE /startup-scripts/{startupScript}	unsupported	No startup_script resource yet. The published VPS create request takes no startup script, so a managed script could not be applied to a danubedata_vps.
+PUT /startup-scripts/{startupScript}	unsupported	No startup_script resource yet. The published VPS create request takes no startup script, so a managed script could not be applied to a danubedata_vps.
 POST /static-sites	mapped	internal/resources/static_site_resource.go via CreateStaticSite
 DELETE /static-sites/{staticSite}	mapped	internal/resources/static_site_resource.go via DeleteStaticSite
 POST /static-sites/{staticSite}/builds/{build}/cancel	operation	An imperative command with no independent desired-state lifecycle.
