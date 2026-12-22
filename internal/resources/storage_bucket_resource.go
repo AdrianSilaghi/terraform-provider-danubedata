@@ -153,7 +153,7 @@ func (r *StorageBucketResource) Schema(ctx context.Context, req resource.SchemaR
 				},
 			},
 			"encryption_kms_key_id": schema.StringAttribute{
-				Description: "KMS key ID required for sse-kms. The API does not return this value on read.",
+				Description: "KMS key ID required for sse-kms. The provider does not read this value back from the API.",
 				Optional:    true, Sensitive: true,
 			},
 			"object_lock_enabled": schema.BoolAttribute{

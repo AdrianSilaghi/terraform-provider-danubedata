@@ -87,7 +87,8 @@ resource "danubedata_storage_bucket" "records" {
   The API defaults to `sse-s3` when encryption is enabled. Set `none` explicitly
   with `encryption_enabled = false`; when changing encryption, set both fields.
 * `encryption_kms_key_id` - KMS key ID required for `sse-kms`. Sensitive. The
-  API does not return it on read, so imported buckets cannot recover this value.
+  API returns it for the project's own key, but the provider does not read it
+  back, so imported buckets cannot recover this value.
 * `object_lock_enabled` - Enable Object Lock at creation. Requires
   `versioning_enabled = true`; changing it replaces the bucket.
 * `object_lock_default_retention_mode` and
