@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `danubedata_cache` names have at most 40 characters and `danubedata_database` names at most 46, matching the API: longer names cannot be created in Kubernetes or DNS. A configuration with a longer name now fails at `plan`.
 - Document project selection: set `team_id` / `DANUBEDATA_TEAM_ID` so a provider block acts on one project, and use provider `alias` blocks for several. Without it an account-wide token follows the console's current project, and a resource of another project answers 404, which Terraform reads as deleted outside Terraform.
 - Correct the `danubedata_static_sites` page, which said the other project data sources use the token owner's current team; they use the project the provider is set to.
 
