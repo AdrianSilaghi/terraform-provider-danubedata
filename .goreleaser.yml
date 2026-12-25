@@ -65,7 +65,8 @@ release:
 
 changelog:
   sort: asc
-  use: github
+  # Not `github`: that asks GitHub about the remote's owner, which on Forgejo is not where the repo lives.
+  use: git
   filters:
     exclude:
       - '^docs:'
