@@ -87,7 +87,8 @@ func (r *CacheResource) Schema(ctx context.Context, req resource.SchemaRequest, 
 						regexp.MustCompile(`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`),
 						"must be lowercase alphanumeric with hyphens (DNS compatible)",
 					),
-					stringvalidator.LengthBetween(2, 63),
+					// New caches take 40; a copy made from a snapshot may have 42.
+					stringvalidator.LengthBetween(2, 42),
 				},
 			},
 			"status": schema.StringAttribute{

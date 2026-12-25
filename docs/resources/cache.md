@@ -79,7 +79,7 @@ Limits in the dashboard.
 ### Required
 
 * `name` - Name of the cache instance. Lowercase alphanumeric and hyphens only
-  (DNS compatible), 2-63 characters.
+  (DNS compatible), 2-40 characters (a cache copied from a snapshot may have 42).
 * `cache_provider` - Cache provider type. One of:
   - `redis` - Redis
   - `valkey` - Valkey (Redis fork)

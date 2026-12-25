@@ -96,7 +96,7 @@ func (r *DatabaseResource) Schema(ctx context.Context, req resource.SchemaReques
 						regexp.MustCompile(`^[a-z]([-a-z0-9]*[a-z0-9])?$`),
 						"must start with a lowercase letter and contain only lowercase letters, digits, or hyphens",
 					),
-					stringvalidator.LengthBetween(2, 50),
+					stringvalidator.LengthBetween(2, 46),
 				},
 			},
 			"status": schema.StringAttribute{

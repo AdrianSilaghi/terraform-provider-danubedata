@@ -72,7 +72,7 @@ Limits in the dashboard.
 ### Required
 
 * `name` - Name of the database instance. Lowercase alphanumeric and hyphens
-  only (DNS compatible), 2-63 characters. Changing this forces a new resource.
+  only (DNS compatible), 2-46 characters (30 for MariaDB, 22 for MySQL). Changing this forces a new resource.
 * `engine` - Database engine. One of `mysql`, `postgresql`, `mariadb`.
   Changing this forces a new resource.
 * `resource_profile` - Plan slug; see [Resource Profiles](#resource-profiles).
