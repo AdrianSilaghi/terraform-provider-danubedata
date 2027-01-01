@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/AdrianSilaghi/terraform-provider-danubedata/internal/client"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -67,8 +68,7 @@ func plansReplacement(ctx context.Context, req resource.ModifyPlanRequest) bool 
 
 // refuseProtectedRemoval fails the plan that would destroy a protected resource. Terraform destroys
 // dependents (volumes, replicas, snapshots) first, so the API's refusal would come after they are gone.
-// shortcut: Terraform does not ask about a tainted or `-replace` replacement, so those still remove
-// dependents before the API refuses; only an API-side check on the dependents would cover them.
+// A tainted or `-replace` replacement is not shown here; refuseOrphaningProtected catches it from the child.
 func refuseProtectedRemoval(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	if req.State.Raw.IsNull() {
 		return
@@ -80,6 +80,51 @@ func refuseProtectedRemoval(ctx context.Context, req resource.ModifyPlanRequest,
 	}
 	resp.Diagnostics.AddError("Delete protection is on",
 		"This plan would delete or replace a protected resource, so nothing was changed. Set delete_protection = false, apply that on its own, then run this again.")
+}
+
+// refuseOrphaningProtected fails the plan that replaces this resource because its protected parent is being
+// replaced, for any reason: the parent's ID is then unknown. Its data would go before the API refused.
+// shortcut: firewall attachments, floating IP assignments and high availability do not call this, as
+// removing them loses no data; add them if a refused replacement must leave them in place too.
+func refuseOrphaningProtected(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse, parent string, protected func(context.Context, string) (bool, error)) {
+	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
+		return
+	}
+	var planned, current types.String
+	resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root(parent), &planned)...)
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root(parent), &current)...)
+	if !planned.IsUnknown() {
+		return
+	}
+	on, err := protected(ctx, current.ValueString())
+	if err != nil && !client.IsNotFound(err) {
+		resp.Diagnostics.AddError("Check delete protection", err.Error())
+		return
+	}
+	if on {
+		resp.Diagnostics.AddError("Delete protection is on",
+			"This plan replaces "+current.ValueString()+", which is protected, and would first delete what depends on it. Nothing was changed. Turn delete protection off first: drop the change that replaces it (or run `terraform untaint` if it is tainted), apply delete_protection = false, then run this again.")
+	}
+}
+
+func vpsProtected(c *client.Client) func(context.Context, string) (bool, error) {
+	return func(ctx context.Context, id string) (bool, error) {
+		v, err := c.GetVps(ctx, id)
+		if err != nil {
+			return false, err
+		}
+		return v.DeleteProtection != nil && *v.DeleteProtection, nil
+	}
+}
+
+func databaseProtected(c *client.Client) func(context.Context, string) (bool, error) {
+	return func(ctx context.Context, id string) (bool, error) {
+		d, err := c.GetDatabase(ctx, id)
+		if err != nil {
+			return false, err
+		}
+		return d.DeleteProtection != nil && *d.DeleteProtection, nil
+	}
 }
 
 // versionSetAtCreate refuses a version change. The platform upgrades a running instance in place, so a

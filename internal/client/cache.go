@@ -182,7 +182,7 @@ func (c *Client) GetCacheStatus(ctx context.Context, id string) (string, error) 
 
 // WaitForCacheStatus waits for a cache instance to reach a target status
 func (c *Client) WaitForCacheStatus(ctx context.Context, id string, targetStatus string, timeout time.Duration) error {
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	ctx, cancel := context.WithTimeout(polling(ctx), timeout)
 	defer cancel()
 	ticker := time.NewTicker(10 * time.Second)
 	defer ticker.Stop()
@@ -230,7 +230,7 @@ func (c *Client) WaitForCacheStatus(ctx context.Context, id string, targetStatus
 
 // WaitForCacheDeletion waits for a cache instance to be deleted
 func (c *Client) WaitForCacheDeletion(ctx context.Context, id string, timeout time.Duration) error {
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	ctx, cancel := context.WithTimeout(polling(ctx), timeout)
 	defer cancel()
 	ticker := time.NewTicker(10 * time.Second)
 	defer ticker.Stop()

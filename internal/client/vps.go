@@ -262,7 +262,7 @@ func (c *Client) ListVps(ctx context.Context) ([]VpsInstance, error) {
 
 // WaitForVpsStatus waits for a VPS to reach a target status
 func (c *Client) WaitForVpsStatus(ctx context.Context, id string, targetStatus string, timeout time.Duration) error {
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	ctx, cancel := context.WithTimeout(polling(ctx), timeout)
 	defer cancel()
 	ticker := time.NewTicker(10 * time.Second)
 	defer ticker.Stop()
@@ -310,7 +310,7 @@ func (c *Client) WaitForVpsStatus(ctx context.Context, id string, targetStatus s
 
 // WaitForVpsDeletion waits for a VPS to be deleted
 func (c *Client) WaitForVpsDeletion(ctx context.Context, id string, timeout time.Duration) error {
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	ctx, cancel := context.WithTimeout(polling(ctx), timeout)
 	defer cancel()
 	ticker := time.NewTicker(10 * time.Second)
 	defer ticker.Stop()

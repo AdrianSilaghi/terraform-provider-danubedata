@@ -120,7 +120,7 @@ Limits in the dashboard.
 
 ### Delete protection
 
-* `delete_protection` - (Optional) While `true`, DanubeData refuses to delete the database or restore a backup over it. Leaving the argument out keeps the current setting, including one made in the console. Terraform cannot destroy or replace a protected database: set `delete_protection = false`, apply, then make the destructive change. A change that replaces the resource fails if both are in the same apply. The plan itself fails, so resources that depend on a protected one are left alone; Terraform does not ask the provider about a tainted or `-replace` replacement, where dependents are still removed before the API refuses. If an apply reports that delete protection is not on, run `terraform untaint` on the resource before applying again.
+* `delete_protection` - (Optional) While `true`, DanubeData refuses to delete the database or restore a backup over it. Leaving the argument out keeps the current setting, including one made in the console. Terraform cannot destroy or replace a protected database: set `delete_protection = false`, apply, then make the destructive change. A change that replaces the resource fails if both are in the same apply. The plan itself fails, so resources that depend on a protected one are left alone; A tainted or `-replace` replacement is refused by the volumes, snapshots and replicas that would go with it; other dependents (firewall attachments, floating IP assignments, high availability) are still removed before the API refuses. If an apply reports that delete protection is not on, run `terraform untaint` on the resource before applying again.
 
 ## Attribute Reference
 

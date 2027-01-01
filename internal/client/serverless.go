@@ -164,15 +164,22 @@ type listServerlessResponse struct {
 	Pagination Pagination            `json:"pagination"`
 }
 
-// Redact response bodies on container operations. They may include environment values. A validation
-// answer keeps what to fix, minus the entries about environment variables and any value that was sent.
+// Redact response bodies on container operations. They may include environment values. A refusal
+// keeps its reason, minus the entries about environment variables and any value that was sent. Writes pass
+// sent (empty, not nil, when they carry no values); a read has nothing to redact by, so keeps only a 422.
 func serverlessRequestError(ctx context.Context, err error, sent ...string) error {
 	if err == nil {
 		return nil
 	}
 	if api, ok := err.(*APIError); ok {
 		safe := &APIError{StatusCode: api.StatusCode, Message: "serverless container request failed"}
-		if api.StatusCode != http.StatusUnprocessableEntity {
+		switch api.StatusCode {
+		case http.StatusUnprocessableEntity:
+		case http.StatusForbidden, http.StatusConflict, http.StatusTooManyRequests:
+			if sent == nil {
+				return safe
+			}
+		default:
 			return safe
 		}
 		var pairs []string
@@ -206,7 +213,7 @@ func serverlessRequestError(ctx context.Context, err error, sent ...string) erro
 }
 
 func secretValues(plain map[string]string, secret map[string]*string) []string {
-	var values []string
+	values := []string{}
 	for _, v := range plain {
 		values = append(values, v)
 	}
@@ -293,7 +300,7 @@ func (c *Client) DeleteServerless(ctx context.Context, id string) error {
 	if !managedResourceID.MatchString(id) {
 		return fmt.Errorf("invalid serverless ID")
 	}
-	return serverlessRequestError(ctx, c.doRequest(ctx, "DELETE", fmt.Sprintf("/serverless/%s", id), nil, nil))
+	return serverlessRequestError(ctx, c.doRequest(ctx, "DELETE", fmt.Sprintf("/serverless/%s", id), nil, nil), []string{}...)
 }
 
 // GetServerlessStatus gets the status of a serverless container
@@ -311,6 +318,7 @@ func (c *Client) WaitForServerlessGeneration(ctx context.Context, id string, gen
 	if generation < 1 {
 		return fmt.Errorf("serverless container %s did not report a spec generation", id)
 	}
+	ctx = polling(ctx)
 	ticker := time.NewTicker(3 * time.Second)
 	defer ticker.Stop()
 	for {
@@ -334,7 +342,7 @@ func (c *Client) WaitForServerlessGeneration(ctx context.Context, id string, gen
 
 // WaitForServerlessStatus waits for a serverless container to reach a target status
 func (c *Client) WaitForServerlessStatus(ctx context.Context, id string, targetStatus string, timeout time.Duration) error {
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	ctx, cancel := context.WithTimeout(polling(ctx), timeout)
 	defer cancel()
 	ticker := time.NewTicker(10 * time.Second)
 	defer ticker.Stop()
@@ -380,7 +388,7 @@ func (c *Client) WaitForServerlessStatus(ctx context.Context, id string, targetS
 
 // WaitForServerlessDeletion waits for a serverless container to be deleted
 func (c *Client) WaitForServerlessDeletion(ctx context.Context, id string, timeout time.Duration) error {
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	ctx, cancel := context.WithTimeout(polling(ctx), timeout)
 	defer cancel()
 	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()

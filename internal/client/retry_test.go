@@ -3,6 +3,7 @@ package client
 import (
 	"context"
 	"io"
+	"net"
 	"net/http"
 	"slices"
 	"strings"
@@ -30,6 +31,9 @@ func TestRetries(t *testing.T) {
 		{"nested create", "POST", "/kubernetes/x/pools", []int{0}, ok, 2, false, true},
 		{"create refused", "POST", "/queue", []int{409}, ok, 1, true, true},
 		{"create is not repeated on 500", "POST", "/queue", []int{500}, ok, 1, true, true},
+		{"create the API answers 502", "POST", "/queue", []int{502}, ok, 1, true, true},
+		{"create behind a gateway timeout", "POST", "/queue", []int{504}, "<html>504</html>", 2, false, true},
+		{"create behind a bad gateway", "POST", "/queue", []int{502}, "<html>502</html>", 2, false, true},
 		{"create the API cannot replay", "POST", "/firewalls", []int{0}, ok, 1, true, false},
 		{"update", "PUT", "/queue/x", []int{502}, ok, 1, true, false},
 	} {
@@ -104,6 +108,61 @@ func TestFailedResizeEndsTheWait(t *testing.T) {
 	_, err := newTestClient(s).WaitVpsVolume(ctx, parent, id, 20)
 	if err == nil || !strings.Contains(err.Error(), "disk pool full") {
 		t.Fatalf("got %v", err)
+	}
+}
+
+type unresolved struct{ calls int }
+
+func (u *unresolved) RoundTrip(*http.Request) (*http.Response, error) {
+	u.calls++
+	return nil, &net.DNSError{Err: "no such host", Name: "api.invalid", IsNotFound: true}
+}
+
+func TestOutages(t *testing.T) {
+	down := &unresolved{}
+	c := New(Config{BaseURL: "http://api.invalid", APIToken: "x"})
+	c.httpClient.Transport = down
+	if err := c.doRequest(context.Background(), "GET", "/queue", nil, nil); err == nil || down.calls != 1 {
+		t.Fatalf("a mistyped host: err=%v calls=%d", err, down.calls)
+	}
+	// A wait goes on for outagePauses, well past a single read's attempts, and then gives up.
+	down.calls = 0
+	started := time.Now()
+	err := c.doRequest(polling(context.Background()), "GET", "/queue", nil, nil)
+	if err == nil || down.calls <= maxAttempts || time.Since(started) < outagePauses*RetryDelay {
+		t.Fatalf("a wait: err=%v calls=%d after %s", err, down.calls, time.Since(started))
+	}
+}
+
+func TestResizeIgnoresAnEarlierFailureOnTheFirstRead(t *testing.T) {
+	const parent, id = "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"
+	reads := 0
+	s := newTestServer(func(w http.ResponseWriter, r *http.Request) {
+		reads++
+		state := `"size_gb":10,"status":"attached","failure_reason":"earlier"`
+		if reads > 1 {
+			state = `"size_gb":20,"status":"attached"`
+		}
+		io.WriteString(w, `{"volume":{"id":"`+id+`","vps_instance_id":"`+parent+`",`+state+`}}`)
+	})
+	defer s.Close()
+	if _, err := newTestClient(s).WaitVpsVolume(context.Background(), parent, id, 20); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestServerlessRefusalKeepsTheReason(t *testing.T) {
+	for status, shown := range map[int]bool{403: true, 409: true, 429: true, 500: false} {
+		s := newTestServer(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(status)
+			io.WriteString(w, `{"error":"A deployment is already in progress, not plain-fixture."}`)
+		})
+		_, err := newTestClient(s).CreateServerless(context.Background(), CreateServerlessRequest{EnvironmentVariables: map[string]string{"TOKEN": "plain-fixture"}})
+		got := err.Error()
+		if strings.Contains(got, "in progress") != shown || strings.Contains(got, "plain-fixture") {
+			t.Errorf("%d: %s", status, got)
+		}
+		s.Close()
 	}
 }
 

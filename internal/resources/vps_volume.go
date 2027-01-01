@@ -153,6 +153,10 @@ func (r *vpsVolumeResource) Delete(ctx context.Context, req resource.DeleteReque
 		resp.Diagnostics.AddError("Delete VPS volume", err.Error())
 	}
 }
+func (r *vpsVolumeResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	refuseOrphaningProtected(ctx, req, resp, "vps_id", vpsProtected(r.client))
+}
+
 func (r *vpsVolumeResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	parent, id, ok := strings.Cut(req.ID, "/")
 	if !ok || !client.ValidUUID(parent) || !client.ValidUUID(id) {

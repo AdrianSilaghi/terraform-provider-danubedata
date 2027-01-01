@@ -110,7 +110,7 @@ resource "danubedata_storage_bucket" "records" {
 
 ### Delete protection
 
-* `delete_protection` - (Optional) While `true`, DanubeData refuses to delete the bucket, through the API and through S3 `DeleteBucket`. Objects in it can still be changed and deleted. Leaving the argument out keeps the current setting, including one made in the console. Terraform cannot destroy or replace a protected bucket: set `delete_protection = false`, apply, then make the destructive change. A change that replaces the resource fails if both are in the same apply. The plan itself fails, so resources that depend on a protected one are left alone; Terraform does not ask the provider about a tainted or `-replace` replacement, where dependents are still removed before the API refuses. If an apply reports that delete protection is not on, run `terraform untaint` on the resource before applying again.
+* `delete_protection` - (Optional) While `true`, DanubeData refuses to delete the bucket, through the API and through S3 `DeleteBucket`. Objects in it can still be changed and deleted. Leaving the argument out keeps the current setting, including one made in the console. Terraform cannot destroy or replace a protected bucket: set `delete_protection = false`, apply, then make the destructive change. A change that replaces the resource fails if both are in the same apply. The plan itself fails, so resources that depend on a protected one are left alone; Terraform does not ask the provider about a tainted or `-replace` replacement: the API refuses it after resources that depend on the bucket, such as its policy, are removed. If an apply reports that delete protection is not on, run `terraform untaint` on the resource before applying again.
 
 ## Attribute Reference
 

@@ -197,7 +197,7 @@ func (c *Client) GetDatabaseStatus(ctx context.Context, id string) (string, erro
 
 // WaitForDatabaseStatus waits for a database instance to reach a target status
 func (c *Client) WaitForDatabaseStatus(ctx context.Context, id string, targetStatus string, timeout time.Duration) error {
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	ctx, cancel := context.WithTimeout(polling(ctx), timeout)
 	defer cancel()
 	ticker := time.NewTicker(10 * time.Second)
 	defer ticker.Stop()
@@ -245,7 +245,7 @@ func (c *Client) WaitForDatabaseStatus(ctx context.Context, id string, targetSta
 
 // WaitForDatabaseDeletion waits for a database instance to be deleted
 func (c *Client) WaitForDatabaseDeletion(ctx context.Context, id string, timeout time.Duration) error {
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	ctx, cancel := context.WithTimeout(polling(ctx), timeout)
 	defer cancel()
 	ticker := time.NewTicker(10 * time.Second)
 	defer ticker.Stop()

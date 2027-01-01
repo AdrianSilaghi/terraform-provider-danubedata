@@ -67,7 +67,7 @@ func (c *Client) DeleteVpsVolume(ctx context.Context, parent, id string) error {
 func (c *Client) WaitVpsVolume(ctx context.Context, parent, id string, size int64) (*VpsVolume, error) {
 	ctx, cancel := waitContext(ctx, 30*time.Minute)
 	defer cancel()
-	for {
+	for first := true; ; first = false {
 		v, err := c.ReadVpsVolume(ctx, parent, id)
 		if size == 0 && IsNotFound(err) {
 			return nil, nil
@@ -82,7 +82,8 @@ func (c *Client) WaitVpsVolume(ctx context.Context, parent, id string, size int6
 			return v, nil
 		}
 		// An accepted resize is "resizing" until its job ends, so "attached" at another size is a failure.
-		if size > 0 && v.Status == "attached" && v.FailureReason != "" {
+		// Not on the first read: a lagging replica may still show the reason of an earlier resize.
+		if !first && size > 0 && v.Status == "attached" && v.FailureReason != "" {
 			return nil, fmt.Errorf("volume %s is still %d GB: %s", id, v.Size, v.FailureReason)
 		}
 		select {

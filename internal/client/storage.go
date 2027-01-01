@@ -219,7 +219,7 @@ func (c *Client) ListStorageBuckets(ctx context.Context) ([]StorageBucket, error
 
 // WaitForStorageBucketStatus waits for a storage bucket to reach a target status
 func (c *Client) WaitForStorageBucketStatus(ctx context.Context, id string, targetStatus string, timeout time.Duration) error {
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	ctx, cancel := context.WithTimeout(polling(ctx), timeout)
 	defer cancel()
 	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()
@@ -267,7 +267,7 @@ func (c *Client) WaitForStorageBucketStatus(ctx context.Context, id string, targ
 
 // WaitForStorageBucketDeletion waits for a storage bucket to be deleted
 func (c *Client) WaitForStorageBucketDeletion(ctx context.Context, id string, timeout time.Duration) error {
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	ctx, cancel := context.WithTimeout(polling(ctx), timeout)
 	defer cancel()
 	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()

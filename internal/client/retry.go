@@ -14,10 +14,21 @@ import (
 var RetryDelay = time.Second
 
 // pollInterval spaces the status checks of a wait: the API's request limit is shared by a whole project.
-const pollInterval = 10 * time.Second
+var pollInterval = 10 * time.Second
 
 // maxAttempts bounds one request (about 90s of pauses), so a broken API cannot hang a plan.
 const maxAttempts = 8
+
+// outagePauses is how long a wait's status check keeps trying, in RetryDelays: 10 minutes. Giving up
+// sooner would taint a healthy resource, and the next apply would replace it.
+const outagePauses = 600
+
+type pollingKey struct{}
+
+// polling marks the reads of a wait, which last through an outage instead of stopping at maxAttempts.
+func polling(ctx context.Context) context.Context { return context.WithValue(ctx, pollingKey{}, true) }
+
+func isPolling(ctx context.Context) bool { return ctx.Value(pollingKey{}) != nil }
 
 // idempotentCreate matches the creates whose answer the API replays for a repeated Idempotency-Key.
 var idempotentCreate = regexp.MustCompile(`^/(vps(/[^/]+/volumes)?|database(/[^/]+/replicas)?|cache|queue|apps|kubernetes(/[^/]+/pools)?|floating-ips|private-networks|serverless(/[^/]+/(schedules|volumes|volume-backups))?|static-sites|storage/buckets|snapshots/(vps|cache|database))$`)
@@ -42,7 +53,7 @@ func retryAfter(header string) time.Duration {
 
 // withRetries repeats attempt while it reports a retryable failure, and returns the API's own last error.
 func withRetries(ctx context.Context, attempt func() error) error {
-	delay := RetryDelay
+	delay, started := RetryDelay, time.Now()
 	for n := 1; ; n++ {
 		err := attempt()
 		var again *retryable
@@ -51,7 +62,11 @@ func withRetries(ctx context.Context, attempt func() error) error {
 		}
 		wait := max(delay, again.after)
 		_, bounded := ctx.Deadline()
-		if n == maxAttempts || (!bounded && wait > time.Minute) {
+		exhausted := n >= maxAttempts
+		if isPolling(ctx) {
+			exhausted = time.Since(started) >= outagePauses*RetryDelay
+		}
+		if exhausted || (!bounded && wait > time.Minute) {
 			return again.err
 		}
 		select {
@@ -65,6 +80,7 @@ func withRetries(ctx context.Context, attempt func() error) error {
 
 // waitContext bounds a wait by def unless the caller's timeouts block already set a deadline.
 func waitContext(ctx context.Context, def time.Duration) (context.Context, context.CancelFunc) {
+	ctx = polling(ctx)
 	if _, ok := ctx.Deadline(); ok {
 		return context.WithCancel(ctx)
 	}

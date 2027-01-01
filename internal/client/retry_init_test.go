@@ -2,4 +2,4 @@ package client
 
 import "time"
 
-func init() { RetryDelay = time.Millisecond }
+func init() { RetryDelay, pollInterval = time.Millisecond, time.Millisecond }

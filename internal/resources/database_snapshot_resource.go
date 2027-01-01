@@ -255,6 +255,10 @@ func (r *DatabaseSnapshotResource) Delete(ctx context.Context, req resource.Dele
 	}
 }
 
+func (r *DatabaseSnapshotResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	refuseOrphaningProtected(ctx, req, resp, "database_instance_id", databaseProtected(r.client))
+}
+
 func (r *DatabaseSnapshotResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
 }

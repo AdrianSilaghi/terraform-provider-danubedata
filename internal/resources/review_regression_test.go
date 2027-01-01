@@ -85,9 +85,11 @@ resource_profile="small"`},
 	}
 }
 
-// Terraform removes dependents first, so the protected VPS must fail the plan, not the delete.
-func TestUnitProtectedVpsKeepsItsVolume(t *testing.T) {
-	server, _, writes := protectedAPI(t, "/vps", "instance", "running", true)
+const volumeResource = "\nresource \"danubedata_vps_volume\" \"d\" {\nvps_id=danubedata_vps.demo.id\nname=\"data\"\nsize_gb=10\n}"
+
+// vpsWithVolume is protectedAPI's VPS with one volume on it.
+func vpsWithVolume(t *testing.T) (*httptest.Server, map[string]any, *[]string) {
+	server, row, writes := protectedAPI(t, "/vps", "instance", "running", true)
 	inner := server.Config.Handler
 	var mu sync.Mutex
 	volume := false
@@ -114,8 +116,14 @@ func TestUnitProtectedVpsKeepsItsVolume(t *testing.T) {
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"volume": map[string]any{"id": probeChild, "vps_instance_id": probeID, "name": "data", "size_gb": 10, "status": "attached"}})
 	})
+	return server, row, writes
+}
+
+// Terraform removes dependents first, so the protected VPS must fail the plan, not the delete.
+func TestUnitProtectedVpsKeepsItsVolume(t *testing.T) {
+	server, _, writes := vpsWithVolume(t)
 	config := func(protection, body string) string {
-		return protectedConfig(server.URL, "vps", body, protection) + "\nresource \"danubedata_vps_volume\" \"d\" {\nvps_id=danubedata_vps.demo.id\nname=\"data\"\nsize_gb=10\n}"
+		return protectedConfig(server.URL, "vps", body, protection) + volumeResource
 	}
 	body, replacing := protectedKinds[0].body, protectedKinds[0].replacing
 	before := 0
@@ -175,6 +183,27 @@ func fakeCluster(t *testing.T, poolStatus string, fail *bool) (*httptest.Server,
 
 func clusterConfig(url, extra string) string {
 	return probeProvider(url) + "resource \"danubedata_kubernetes_cluster\" \"c\" {\nname=\"main\"\nk8s_version=\"1.35\"\ninitial_pool_name=\"default\"\ninitial_pool_plan=\"basic\"\ninitial_pool_count=1\n" + extra + "\n}"
+}
+
+// An outage longer than one read's attempts must not taint it either.
+func TestUnitPollOutlastsAnOutage(t *testing.T) {
+	server, _, writes := fakeCluster(t, "running", nil)
+	inner := server.Config.Handler
+	down := 8
+	server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/kubernetes/") && down > 0 {
+			down--
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		inner.ServeHTTP(w, r)
+	})
+	resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: acctest.ProtoV6ProviderFactories, Steps: []resource.TestStep{
+		{Config: clusterConfig(server.URL, "")},
+	}})
+	if down != 0 || !slices.Equal(*writes, []string{"POST", "DELETE"}) {
+		t.Errorf("outage left %d, writes: %v", down, *writes)
+	}
 }
 
 // One bad poll must not taint a healthy cluster into a replacement.

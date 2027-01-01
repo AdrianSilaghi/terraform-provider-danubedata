@@ -5,8 +5,10 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -97,6 +99,12 @@ func (c *Client) send(ctx context.Context, method, path, key string, payload []b
 
 	repeatable := method == http.MethodGet || key != ""
 	lost := func(err error) error {
+		// A host that does not resolve is most likely a mistyped base_url; only a wait, which has
+		// already reached it, keeps trying.
+		var dns *net.DNSError
+		if errors.As(err, &dns) && dns.IsNotFound && !isPolling(ctx) {
+			return err
+		}
 		if repeatable && ctx.Err() == nil {
 			return &retryable{err: err}
 		}
@@ -117,9 +125,11 @@ func (c *Client) send(ctx context.Context, method, path, key string, payload []b
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		apiErr := parseAPIError(resp.StatusCode, respBody)
 		throttled := resp.StatusCode == http.StatusTooManyRequests
-		// A create is not repeated after a 5xx: the API forgets the key, so it could run twice.
+		// A create is not repeated after the API's own 5xx: it forgets the key, so it could run twice. A
+		// gateway's answer (not JSON) says nothing of the create, which the key makes safe to send again.
+		gateway := (resp.StatusCode == http.StatusBadGateway || resp.StatusCode == http.StatusGatewayTimeout) && !json.Valid(respBody)
 		if (method == http.MethodGet && (throttled || resp.StatusCode >= 500)) ||
-			(key != "" && (throttled || bytes.Contains(respBody, []byte("idempotency.in_progress")))) {
+			(key != "" && (throttled || gateway || bytes.Contains(respBody, []byte("idempotency.in_progress")))) {
 			return &retryable{err: apiErr, after: retryAfter(resp.Header.Get("Retry-After"))}
 		}
 		return apiErr

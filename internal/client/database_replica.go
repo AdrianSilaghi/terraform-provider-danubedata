@@ -87,7 +87,7 @@ func (c *Client) FindDatabaseReplica(ctx context.Context, instanceID string, rep
 
 // WaitForDatabaseReplicaReady waits for a replica to become ready.
 func (c *Client) WaitForDatabaseReplicaReady(ctx context.Context, instanceID string, replicaIndex int, timeout time.Duration) error {
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	ctx, cancel := context.WithTimeout(polling(ctx), timeout)
 	defer cancel()
 	ticker := time.NewTicker(10 * time.Second)
 	defer ticker.Stop()
