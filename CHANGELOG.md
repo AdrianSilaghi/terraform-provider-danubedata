@@ -12,9 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Manage Kubernetes clusters and pools, managed apps, floating IPs, VPS volumes, firewall attachments, MySQL high availability, serverless schedules and volumes, bucket policies, project settings, registry credentials, uptime checks and alert rules.
 - Use the published provider with OpenTofu or Terraform through the explicit Terraform Registry address.
 - Deploy the companion DanubeData API before releasing this provider. It exposes pool and firewall membership, MySQL HA, notification identity, cache and database overrides, and VPS settings. It also accepts the automated snapshot preference when creating a VPS.
+- `delete_protection` on `danubedata_vps`, `danubedata_database` and `danubedata_storage_bucket`, and on their data sources. While it is on, DanubeData refuses to delete the resource (and to reinstall or restore over a VPS or database), so `terraform destroy` and replacements fail until it is turned off in an earlier apply.
+
+## [0.4.1] - 2026-12-25
 
 ### Changed
 
+- `danubedata_cache` names have at most 42 characters and `danubedata_database` names at most 46: longer names cannot exist in Kubernetes or DNS, and a configuration with one now fails at `plan`. New resources have tighter limits that the API applies at `apply`: 40 for a cache, 30 for MariaDB and 22 for MySQL.
 - Document project selection: set `team_id` / `DANUBEDATA_TEAM_ID` so a provider block acts on one project, and use provider `alias` blocks for several. Without it an account-wide token follows the console's current project, and a resource of another project answers 404, which Terraform reads as deleted outside Terraform.
 - Correct the `danubedata_static_sites` page, which said the other project data sources use the token owner's current team; they use the project the provider is set to.
 
@@ -246,7 +250,8 @@ Unit-test fixtures were rewritten to encode the current API contract, so this cl
 - Example configurations for common use cases
 - Complete infrastructure example
 
-[Unreleased]: https://github.com/AdrianSilaghi/terraform-provider-danubedata/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/AdrianSilaghi/terraform-provider-danubedata/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/AdrianSilaghi/terraform-provider-danubedata/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/AdrianSilaghi/terraform-provider-danubedata/compare/v0.3.4...v0.4.0
 [0.3.4]: https://github.com/AdrianSilaghi/terraform-provider-danubedata/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/AdrianSilaghi/terraform-provider-danubedata/compare/v0.3.2...v0.3.3
