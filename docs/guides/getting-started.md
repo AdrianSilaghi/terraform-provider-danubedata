@@ -6,7 +6,7 @@ This guide walks you through setting up and using the DanubeData Terraform provi
 
 Before you begin, ensure you have:
 
-1. **Terraform** 1.0 or later installed ([Download](https://www.terraform.io/downloads))
+1. [Terraform](https://www.terraform.io/downloads) 1.0 or later, or [OpenTofu](https://opentofu.org/docs/intro/install/) (tested with 1.13.9)
 2. **A DanubeData account** ([Sign up](https://danubedata.ro/register))
 3. **An API token** from your [account settings](https://danubedata.ro/user/api-tokens)
 
@@ -35,7 +35,7 @@ Create a file named `main.tf`:
 terraform {
   required_providers {
     danubedata = {
-      source  = "AdrianSilaghi/danubedata"
+      source  = "registry.terraform.io/AdrianSilaghi/danubedata"
       version = "~> 0.4"
     }
   }
@@ -79,12 +79,13 @@ follow from the plan and are read-only attributes. `small_shared` is a modest
 shared-CPU plan; see the [danubedata_vps](../resources/vps.md) page for the full
 list of profiles and <https://danubedata.ro/pricing> for what each one costs.
 
-## Step 3: Initialize Terraform
+## Step 3: Initialize the working directory
 
-Initialize the working directory:
+With OpenTofu, run `tofu init` and `tofu validate`. Use `tofu` for the remaining commands. With Terraform, run:
 
 ```bash
 terraform init
+terraform validate
 ```
 
 This downloads the DanubeData provider and prepares your project.
@@ -141,7 +142,7 @@ Now that you've created your first resource, explore more capabilities:
 Ensure your API token is set:
 
 ```bash
-echo $DANUBEDATA_API_TOKEN
+test -n "${DANUBEDATA_API_TOKEN:-}" && echo "Token is set"
 ```
 
 If empty, set it:

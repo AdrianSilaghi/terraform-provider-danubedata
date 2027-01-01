@@ -54,6 +54,7 @@ This data source has no arguments.
   * `id` - Unique identifier (UUID) for the VPS instance.
   * `name` - Name of the VPS instance.
   * `status_label` - Human-readable status label.
+  * `delete_protection` - Whether deleting the VPS is refused. Null if the API does not report it.
   * `vnc_access_url` - VNC access URL when available.
   * `team_id` / `user_id` - Owning project and user IDs.
   * `status` - Current status (`pending`, `provisioning`, `starting`, `running`, `stopping`, `stopped`, `rebooting`, `restoring`, `reinstalling`, `error`, `destroying`, `recreating`).

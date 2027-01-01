@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -21,35 +22,40 @@ type DatabaseStorageAutoscalePolicy struct {
 
 // DatabaseInstance represents a database instance from the API
 type DatabaseInstance struct {
-	ID                     string                          `json:"id"`
-	Name                   string                          `json:"name"`
-	Status                 string                          `json:"status"`
-	StatusLabel            string                          `json:"status_label"`
-	ResourceProfile        string                          `json:"resource_profile"`
-	CPUCores               int                             `json:"cpu_cores"`
-	MemorySizeMB           int                             `json:"memory_size_mb"`
-	StorageSizeGB          int                             `json:"storage_size_gb"`
-	DatabaseName           *string                         `json:"database_name"`
-	Version                string                          `json:"version"`
-	Engine                 DatabaseEngine                  `json:"engine"`
-	Provider               Provider                        `json:"provider"`
-	Datacenter             string                          `json:"datacenter"`
-	NetworkTier            string                          `json:"network_tier"`
-	StorageAutoscalePolicy *DatabaseStorageAutoscalePolicy `json:"storage_autoscale_policy"`
-	Endpoint               *string                         `json:"endpoint"`
-	Port                   *int                            `json:"port"`
-	Username               *string                         `json:"username"`
-	ParameterGroupID       *string                         `json:"parameter_group_id"`
-	MonthlyCostCents       int                             `json:"monthly_cost_cents"`
-	MonthlyCostDollars     float64                         `json:"monthly_cost_dollars"`
-	DeployedAt             *string                         `json:"deployed_at"`
-	CreatedAt              string                          `json:"created_at"`
-	UpdatedAt              string                          `json:"updated_at"`
-	TeamID                 int                             `json:"team_id"`
-	UserID                 int                             `json:"user_id"`
-	CanBeStarted           bool                            `json:"can_be_started"`
-	CanBeStopped           bool                            `json:"can_be_stopped"`
-	CanBeDestroyed         bool                            `json:"can_be_destroyed"`
+	HAEnabled                 *bool                           `json:"ha_enabled"`
+	ID                        string                          `json:"id"`
+	Name                      string                          `json:"name"`
+	Status                    string                          `json:"status"`
+	StatusLabel               string                          `json:"status_label"`
+	ResourceProfile           string                          `json:"resource_profile"`
+	CPUCores                  int                             `json:"cpu_cores"`
+	MemorySizeMB              int                             `json:"memory_size_mb"`
+	StorageSizeGB             int                             `json:"storage_size_gb"`
+	DatabaseName              *string                         `json:"database_name"`
+	Version                   string                          `json:"version"`
+	Engine                    DatabaseEngine                  `json:"engine"`
+	Provider                  Provider                        `json:"provider"`
+	Datacenter                string                          `json:"datacenter"`
+	NetworkTier               string                          `json:"network_tier"`
+	StorageAutoscalePolicy    *DatabaseStorageAutoscalePolicy `json:"storage_autoscale_policy"`
+	Endpoint                  *string                         `json:"endpoint"`
+	Port                      *int                            `json:"port"`
+	Username                  *string                         `json:"username"`
+	ReadableConfigurationKeys []string                        `json:"readable_configuration_keys"`
+	Configuration             map[string]string               `json:"configuration"`
+	AutomatedSnapshotsEnabled *bool                           `json:"automated_snapshots_enabled"`
+	ParameterGroupID          *json.Number                    `json:"parameter_group_id"`
+	MonthlyCostCents          int                             `json:"monthly_cost_cents"`
+	MonthlyCostDollars        float64                         `json:"monthly_cost_dollars"`
+	DeployedAt                *string                         `json:"deployed_at"`
+	CreatedAt                 string                          `json:"created_at"`
+	UpdatedAt                 string                          `json:"updated_at"`
+	TeamID                    int                             `json:"team_id"`
+	UserID                    int                             `json:"user_id"`
+	CanBeStarted              bool                            `json:"can_be_started"`
+	CanBeStopped              bool                            `json:"can_be_stopped"`
+	CanBeDestroyed            bool                            `json:"can_be_destroyed"`
+	DeleteProtection          *bool                           `json:"delete_protection"`
 }
 
 // CreateDatabaseRequest represents a request to create a database instance
@@ -66,6 +72,7 @@ type CreateDatabaseRequest struct {
 	StorageAutoscalingEnabled        *bool             `json:"storage_autoscaling_enabled,omitempty"`
 	StorageAutoscaleThresholdPercent *int              `json:"storage_autoscale_threshold_percent,omitempty"`
 	StorageAutoscaleIncrementGiB     *int              `json:"storage_autoscale_increment_gib,omitempty"`
+	DeleteProtection                 *bool             `json:"delete_protection,omitempty"`
 }
 
 // UpdateDatabaseRequest represents a request to update a database instance
@@ -180,9 +187,17 @@ func (c *Client) ListDatabases(ctx context.Context) ([]DatabaseInstance, error) 
 	return allInstances, nil
 }
 
+func (c *Client) GetDatabaseStatus(ctx context.Context, id string) (string, error) {
+	instance, err := c.GetDatabase(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	return instance.Status, nil
+}
+
 // WaitForDatabaseStatus waits for a database instance to reach a target status
 func (c *Client) WaitForDatabaseStatus(ctx context.Context, id string, targetStatus string, timeout time.Duration) error {
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	ctx, cancel := context.WithTimeout(polling(ctx), timeout)
 	defer cancel()
 	ticker := time.NewTicker(10 * time.Second)
 	defer ticker.Stop()
@@ -230,7 +245,7 @@ func (c *Client) WaitForDatabaseStatus(ctx context.Context, id string, targetSta
 
 // WaitForDatabaseDeletion waits for a database instance to be deleted
 func (c *Client) WaitForDatabaseDeletion(ctx context.Context, id string, timeout time.Duration) error {
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	ctx, cancel := context.WithTimeout(polling(ctx), timeout)
 	defer cancel()
 	ticker := time.NewTicker(10 * time.Second)
 	defer ticker.Stop()

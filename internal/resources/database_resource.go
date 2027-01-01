@@ -12,6 +12,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -63,6 +64,7 @@ type DatabaseResourceModel struct {
 	DeployedAt                       types.String   `tfsdk:"deployed_at"`
 	CreatedAt                        types.String   `tfsdk:"created_at"`
 	UpdatedAt                        types.String   `tfsdk:"updated_at"`
+	DeleteProtection                 types.Bool     `tfsdk:"delete_protection"`
 	Timeouts                         timeouts.Value `tfsdk:"timeouts"`
 }
 
@@ -78,6 +80,7 @@ func (r *DatabaseResource) Schema(ctx context.Context, req resource.SchemaReques
 	resp.Schema = schema.Schema{
 		Description: "Manages a DanubeData database instance (MySQL, PostgreSQL, or MariaDB).",
 		Attributes: map[string]schema.Attribute{
+			"delete_protection": deleteProtectionAttribute("to delete the database and to restore a backup over it"),
 			"id": schema.StringAttribute{
 				Description: "Unique identifier for the database instance.",
 				Computed:    true,
@@ -175,12 +178,13 @@ func (r *DatabaseResource) Schema(ctx context.Context, req resource.SchemaReques
 				Validators:    []validator.String{stringvalidator.OneOf("standard", "10g")},
 			},
 			"configuration": schema.MapAttribute{
-				Description: "Engine settings that override unlocked parameter group settings. Values are sent as strings; the API does not return this field, so external changes cannot be detected on refresh.",
+				Description: "Engine settings that override unlocked parameter group settings. Refresh reads the public overrides listed by the API and retains other configured keys.",
 				Optional:    true,
 				ElementType: types.StringType,
 			},
 			"automated_snapshots_enabled": schema.BoolAttribute{
-				Description: "Enable or disable automated backups. The API does not return this setting, so external changes cannot be detected on refresh.",
+				Description: "Enable or disable automated backups. Defaults to the database engine’s current backup policy.",
+				Computed:    true,
 				Optional:    true,
 			},
 			"storage_autoscaling_enabled": schema.BoolAttribute{Optional: true, Computed: true, Description: "Grow storage automatically as it fills. Supported only for database types whose storage can grow."},
@@ -294,6 +298,9 @@ func (r *DatabaseResource) Create(ctx context.Context, req resource.CreateReques
 		Datacenter:      data.Datacenter.ValueString(),
 		ResourceProfile: data.ResourceProfile.ValueString(),
 	}
+	if !data.DeleteProtection.IsUnknown() {
+		createReq.DeleteProtection = data.DeleteProtection.ValueBoolPointer()
+	}
 	if !data.NetworkTier.IsNull() && !data.NetworkTier.IsUnknown() {
 		createReq.NetworkTier = data.NetworkTier.ValueString()
 	}
@@ -372,8 +379,13 @@ func (r *DatabaseResource) Create(ctx context.Context, req resource.CreateReques
 		return
 	}
 
+	requestedSnapshots := data.AutomatedSnapshotsEnabled
+	wantProtection := data.DeleteProtection.ValueBool()
 	r.mapDatabaseToState(database, &data)
 	r.fetchDatabaseCredentials(ctx, database.ID, &data)
+	if err := requireDeleteProtection(wantProtection, database.DeleteProtection, &data.DeleteProtection, database.ID); err != nil {
+		resp.Diagnostics.AddError("Delete protection is not on", err.Error())
+	}
 
 	// Save state *before* attempting the storage grow and DNS toggle so that a failing
 	// follow-up call doesn't leave the user with a provisioned-but-untracked instance.
@@ -410,12 +422,18 @@ func (r *DatabaseResource) Create(ctx context.Context, req resource.CreateReques
 		}
 	}
 
-	if !data.AutomatedSnapshotsEnabled.IsNull() && !data.AutomatedSnapshotsEnabled.IsUnknown() {
-		enabled := data.AutomatedSnapshotsEnabled.ValueBool()
-		if _, err := r.client.UpdateDatabase(ctx, database.ID, client.UpdateDatabaseRequest{AutomatedSnapshotsEnabled: &enabled}); err != nil {
+	if !requestedSnapshots.IsNull() && !requestedSnapshots.IsUnknown() && (database.AutomatedSnapshotsEnabled == nil || requestedSnapshots.ValueBool() != *database.AutomatedSnapshotsEnabled) {
+		enabled := requestedSnapshots.ValueBool()
+		updated, err := r.client.UpdateDatabase(ctx, database.ID, client.UpdateDatabaseRequest{AutomatedSnapshotsEnabled: &enabled})
+		if err != nil {
 			resp.Diagnostics.AddError("Failed to configure automated database backups", err.Error())
 			return
 		}
+		data.AutomatedSnapshotsEnabled = requestedSnapshots
+		if updated.AutomatedSnapshotsEnabled != nil {
+			data.AutomatedSnapshotsEnabled = types.BoolPointerValue(updated.AutomatedSnapshotsEnabled)
+		}
+		resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 	}
 }
 
@@ -464,6 +482,11 @@ func (r *DatabaseResource) Update(ctx context.Context, req resource.UpdateReques
 	ctx, cancel := context.WithTimeout(ctx, updateTimeout)
 	defer cancel()
 
+	if err := changeDeleteProtection(ctx, data.DeleteProtection, state.DeleteProtection, data.ID.ValueString(), r.client.SetDatabaseDeleteProtection); err != nil {
+		resp.Diagnostics.AddError("Failed to change database delete protection", err.Error())
+		return
+	}
+
 	updateReq := client.UpdateDatabaseRequest{}
 	hasChanges := false
 
@@ -497,8 +520,13 @@ func (r *DatabaseResource) Update(ctx context.Context, req resource.UpdateReques
 		updateReq.Configuration = &config
 		hasChanges = true
 	}
-	if !data.StorageAutoscalingEnabled.Equal(state.StorageAutoscalingEnabled) || !data.StorageAutoscaleThresholdPercent.Equal(state.StorageAutoscaleThresholdPercent) || !data.StorageAutoscaleIncrementGiB.Equal(state.StorageAutoscaleIncrementGiB) {
+	// Unconfigured values are unknown in any plan with a change, and unknown reads as "off".
+	changed := func(plan, prior attr.Value) bool { return !plan.IsUnknown() && !plan.Equal(prior) }
+	if changed(data.StorageAutoscalingEnabled, state.StorageAutoscalingEnabled) || changed(data.StorageAutoscaleThresholdPercent, state.StorageAutoscaleThresholdPercent) || changed(data.StorageAutoscaleIncrementGiB, state.StorageAutoscaleIncrementGiB) {
 		enabled := data.StorageAutoscalingEnabled.ValueBool()
+		if data.StorageAutoscalingEnabled.IsUnknown() {
+			enabled = state.StorageAutoscalingEnabled.ValueBool()
+		}
 		updateReq.StorageAutoscalingEnabled = &enabled
 		if !data.StorageAutoscaleThresholdPercent.IsNull() && !data.StorageAutoscaleThresholdPercent.IsUnknown() {
 			threshold := int(data.StorageAutoscaleThresholdPercent.ValueInt64())
@@ -510,7 +538,7 @@ func (r *DatabaseResource) Update(ctx context.Context, req resource.UpdateReques
 		}
 		hasChanges = true
 	}
-	if !data.AutomatedSnapshotsEnabled.Equal(state.AutomatedSnapshotsEnabled) && !data.AutomatedSnapshotsEnabled.IsNull() {
+	if !data.AutomatedSnapshotsEnabled.Equal(state.AutomatedSnapshotsEnabled) && !data.AutomatedSnapshotsEnabled.IsNull() && !data.AutomatedSnapshotsEnabled.IsUnknown() {
 		enabled := data.AutomatedSnapshotsEnabled.ValueBool()
 		updateReq.AutomatedSnapshotsEnabled = &enabled
 		hasChanges = true
@@ -599,73 +627,7 @@ func (r *DatabaseResource) Delete(ctx context.Context, req resource.DeleteReques
 		"id": databaseID,
 	})
 
-	// Check current status - database must be stopped before deletion
-	database, err := r.client.GetDatabase(ctx, databaseID)
-	if err != nil {
-		if client.IsNotFound(err) {
-			return
-		}
-		resp.Diagnostics.AddError("Failed to get database instance status", err.Error())
-		return
-	}
-
-	status := strings.ToLower(database.Status)
-
-	// If database is in a transitional state (pending, provisioning, restoring),
-	// wait for it to reach a stable state before attempting to stop/delete
-	if status == "pending" || status == "provisioning" || status == "restoring" {
-		tflog.Info(ctx, "Waiting for database to reach stable state before deletion", map[string]interface{}{
-			"id":     databaseID,
-			"status": database.Status,
-		})
-
-		err = r.client.WaitForDatabaseStatus(ctx, databaseID, "running", deleteTimeout)
-		if err != nil {
-			// If we timeout waiting for running, check if it went to error state
-			database, getErr := r.client.GetDatabase(ctx, databaseID)
-			if getErr != nil {
-				if client.IsNotFound(getErr) {
-					return
-				}
-				resp.Diagnostics.AddError("Failed to get database status", getErr.Error())
-				return
-			}
-			status = strings.ToLower(database.Status)
-			if status != "error" && status != "stopped" {
-				resp.Diagnostics.AddError(
-					"Database instance failed to reach stable state",
-					fmt.Sprintf("Database %s is in state %s, cannot delete", databaseID, database.Status),
-				)
-				return
-			}
-		} else {
-			status = "running"
-		}
-	}
-
-	if status != "stopped" && status != "deleted" && status != "error" {
-		tflog.Info(ctx, "Stopping database before deletion", map[string]interface{}{
-			"id":     databaseID,
-			"status": status,
-		})
-
-		err = r.client.StopDatabase(ctx, databaseID)
-		if err != nil {
-			resp.Diagnostics.AddError("Failed to stop database instance before deletion", err.Error())
-			return
-		}
-
-		err = r.client.WaitForDatabaseStatus(ctx, databaseID, "stopped", deleteTimeout)
-		if err != nil {
-			resp.Diagnostics.AddError(
-				"Database instance failed to stop",
-				fmt.Sprintf("Database %s did not stop within the timeout: %s", databaseID, err),
-			)
-			return
-		}
-	}
-
-	err = r.client.DeleteDatabase(ctx, databaseID)
+	err := deleteInstance(ctx, databaseID, "Database instance", r.client.DeleteDatabase, r.client.GetDatabaseStatus, nil, r.client.WaitForDatabaseStatus, deleteTimeout)
 	if err != nil {
 		if client.IsNotFound(err) {
 			return
@@ -684,6 +646,10 @@ func (r *DatabaseResource) Delete(ctx context.Context, req resource.DeleteReques
 	}
 }
 
+func (r *DatabaseResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	refuseProtectedRemoval(ctx, req, resp)
+}
+
 func (r *DatabaseResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
 }
@@ -691,6 +657,7 @@ func (r *DatabaseResource) ImportState(ctx context.Context, req resource.ImportS
 func (r *DatabaseResource) mapDatabaseToState(database *client.DatabaseInstance, data *DatabaseResourceModel) {
 	data.ID = types.StringValue(database.ID)
 	data.Name = types.StringValue(database.Name)
+	mapDeleteProtection(database.DeleteProtection, &data.DeleteProtection)
 	data.Status = types.StringValue(database.Status)
 	engineType := database.Provider.Type
 	if engineType == "" {
@@ -758,8 +725,28 @@ func (r *DatabaseResource) mapDatabaseToState(database *client.DatabaseInstance,
 		data.DeployedAt = types.StringNull()
 	}
 
-	if database.ParameterGroupID != nil && *database.ParameterGroupID != "" {
-		data.ParameterGroupID = types.StringValue(*database.ParameterGroupID)
+	if database.ParameterGroupID != nil {
+		data.ParameterGroupID = types.StringValue(database.ParameterGroupID.String())
+	} else if database.ReadableConfigurationKeys != nil {
+		data.ParameterGroupID = types.StringNull()
+	}
+	if database.AutomatedSnapshotsEnabled != nil || data.AutomatedSnapshotsEnabled.IsUnknown() {
+		data.AutomatedSnapshotsEnabled = types.BoolPointerValue(database.AutomatedSnapshotsEnabled)
+	}
+	if database.ReadableConfigurationKeys != nil {
+		overrides := make(map[string]attr.Value)
+		for key, value := range data.Configuration.Elements() {
+			overrides[key] = value
+		}
+		for _, key := range database.ReadableConfigurationKeys {
+			delete(overrides, key)
+			if value, ok := database.Configuration[key]; ok {
+				overrides[key] = types.StringValue(value)
+			}
+		}
+		if len(overrides) > 0 || !data.Configuration.IsNull() {
+			data.Configuration = types.MapValueMust(types.StringType, overrides)
+		}
 	}
 }
 

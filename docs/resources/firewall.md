@@ -90,7 +90,7 @@ resource "danubedata_firewall" "placeholder" {
 ### Optional
 
 * `description` - Description of the firewall.
-* `rules` - List of firewall rules. See [Rules](#rules) below.
+* `rules` - List of at most 50 firewall rules. See [Rules](#rules) below.
 
 ### Rules
 
@@ -104,7 +104,7 @@ Each element of `rules` supports:
 * `port` - (Optional) Single destination port (1-65535).
 * `port_range_start` - (Optional) Start of port range (1-65535).
 * `port_range_end` - (Optional) End of port range (1-65535).
-* `source_ips` - (Optional) List of source IP addresses or CIDR blocks.
+* `source_ips` - (Optional) List of at most 100 source IP addresses or CIDR blocks.
 * `source_instance_ids` - (Optional) Source resources as `{ id, type }` pairs. Omitted restrictions on an identifiable existing rule are preserved; set `[]` to remove them explicitly.
 * `order` - (Optional, computed) Rule evaluation order. The API assigns it from list order.
 * `id` - (Read-only) Rule identity returned by the API. Platform-locked rules remain on the server and are excluded from the Terraform-managed `rules` list.

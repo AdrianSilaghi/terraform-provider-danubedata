@@ -56,6 +56,7 @@ This data source has no arguments.
 * `instances` - List of database instances. Each instance contains:
   * `id` - Unique identifier for the database instance.
   * `name` - Name of the database instance.
+  * `delete_protection` - Whether deleting the database is refused. Null if the API does not report it.
   * `status` - Current status (`pending`, `provisioning`, `starting`, `running`, `stopping`, `stopped`, `restoring`, `updating`, `error`, `destroying`).
   * `engine` - Database engine (`mysql`, `postgresql`, `mariadb`).
   * `version` - Database version.

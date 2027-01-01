@@ -22,6 +22,7 @@ type VpssDataSourceModel struct {
 }
 
 type VpsInstanceModel struct {
+	DeleteProtection        types.Bool    `tfsdk:"delete_protection"`
 	ID                      types.String  `tfsdk:"id"`
 	Name                    types.String  `tfsdk:"name"`
 	Status                  types.String  `tfsdk:"status"`
@@ -64,6 +65,7 @@ func (d *VpssDataSource) Schema(ctx context.Context, req datasource.SchemaReques
 				Computed:    true,
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
+						"delete_protection": schema.BoolAttribute{Description: "Whether deleting the VPS is refused.", Computed: true},
 						"id": schema.StringAttribute{
 							Description: "Unique identifier for the VPS instance.",
 							Computed:    true,
@@ -176,6 +178,7 @@ func (d *VpssDataSource) Read(ctx context.Context, req datasource.ReadRequest, r
 	data.Instances = make([]VpsInstanceModel, len(instances))
 	for i, inst := range instances {
 		data.Instances[i] = VpsInstanceModel{
+			DeleteProtection:  types.BoolPointerValue(inst.DeleteProtection),
 			ID:                types.StringValue(inst.ID),
 			Name:              types.StringValue(inst.Name),
 			Status:            types.StringValue(inst.Status),

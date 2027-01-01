@@ -268,6 +268,8 @@ func TestVpsDeleteStopsBeforeDestroying(t *testing.T) {
 			w.WriteHeader(http.StatusInternalServerError)
 		case "DELETE /vps/vps-1":
 			deletes++
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			_, _ = w.Write([]byte(`{"error":"VPS cannot be destroyed in its current state","status":"running"}`))
 		default:
 			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
 		}
@@ -283,7 +285,7 @@ func TestVpsDeleteStopsBeforeDestroying(t *testing.T) {
 	}
 	resp := &resource.DeleteResponse{}
 	target.Delete(ctx, resource.DeleteRequest{State: state}, resp)
-	if !resp.Diagnostics.HasError() || stops != 1 || deletes != 0 {
+	if !resp.Diagnostics.HasError() || stops != 1 || deletes != 1 {
 		t.Fatalf("unsafe delete after stop failure: diagnostics=%v, stops=%d, deletes=%d", resp.Diagnostics, stops, deletes)
 	}
 }

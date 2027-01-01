@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -16,30 +17,33 @@ type CacheProvider struct {
 
 // CacheInstance represents a cache instance from the API
 type CacheInstance struct {
-	ID                 string        `json:"id"`
-	Name               string        `json:"name"`
-	Status             string        `json:"status"`
-	StatusLabel        string        `json:"status_label"`
-	ResourceProfile    string        `json:"resource_profile"`
-	CPUCores           int           `json:"cpu_cores"`
-	MemorySizeMB       int           `json:"memory_size_mb"`
-	Version            string        `json:"version"`
-	Provider           CacheProvider `json:"provider"`
-	Datacenter         string        `json:"datacenter"`
-	NetworkTier        string        `json:"network_tier"`
-	Endpoint           *string       `json:"endpoint"`
-	Port               *int          `json:"port"`
-	ParameterGroupID   *string       `json:"parameter_group_id"`
-	MonthlyCostCents   int           `json:"monthly_cost_cents"`
-	MonthlyCostDollars float64       `json:"monthly_cost_dollars"`
-	DeployedAt         *string       `json:"deployed_at"`
-	CreatedAt          string        `json:"created_at"`
-	UpdatedAt          string        `json:"updated_at"`
-	TeamID             int           `json:"team_id"`
-	UserID             int           `json:"user_id"`
-	CanBeStarted       bool          `json:"can_be_started"`
-	CanBeStopped       bool          `json:"can_be_stopped"`
-	CanBeDestroyed     bool          `json:"can_be_destroyed"`
+	ID                        string            `json:"id"`
+	Name                      string            `json:"name"`
+	Status                    string            `json:"status"`
+	StatusLabel               string            `json:"status_label"`
+	ResourceProfile           string            `json:"resource_profile"`
+	CPUCores                  int               `json:"cpu_cores"`
+	MemorySizeMB              int               `json:"memory_size_mb"`
+	Version                   string            `json:"version"`
+	Provider                  CacheProvider     `json:"provider"`
+	Datacenter                string            `json:"datacenter"`
+	NetworkTier               string            `json:"network_tier"`
+	Endpoint                  *string           `json:"endpoint"`
+	Port                      *int              `json:"port"`
+	ReadableConfigurationKeys []string          `json:"readable_configuration_keys"`
+	Configuration             map[string]string `json:"configuration"`
+	AutomatedSnapshotsEnabled *bool             `json:"automated_snapshots_enabled"`
+	ParameterGroupID          *json.Number      `json:"parameter_group_id"`
+	MonthlyCostCents          int               `json:"monthly_cost_cents"`
+	MonthlyCostDollars        float64           `json:"monthly_cost_dollars"`
+	DeployedAt                *string           `json:"deployed_at"`
+	CreatedAt                 string            `json:"created_at"`
+	UpdatedAt                 string            `json:"updated_at"`
+	TeamID                    int               `json:"team_id"`
+	UserID                    int               `json:"user_id"`
+	CanBeStarted              bool              `json:"can_be_started"`
+	CanBeStopped              bool              `json:"can_be_stopped"`
+	CanBeDestroyed            bool              `json:"can_be_destroyed"`
 }
 
 // Provider represents a cache/database provider
@@ -168,9 +172,17 @@ func (c *Client) ListCaches(ctx context.Context) ([]CacheInstance, error) {
 	return allInstances, nil
 }
 
+func (c *Client) GetCacheStatus(ctx context.Context, id string) (string, error) {
+	instance, err := c.GetCache(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	return instance.Status, nil
+}
+
 // WaitForCacheStatus waits for a cache instance to reach a target status
 func (c *Client) WaitForCacheStatus(ctx context.Context, id string, targetStatus string, timeout time.Duration) error {
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	ctx, cancel := context.WithTimeout(polling(ctx), timeout)
 	defer cancel()
 	ticker := time.NewTicker(10 * time.Second)
 	defer ticker.Stop()
@@ -218,7 +230,7 @@ func (c *Client) WaitForCacheStatus(ctx context.Context, id string, targetStatus
 
 // WaitForCacheDeletion waits for a cache instance to be deleted
 func (c *Client) WaitForCacheDeletion(ctx context.Context, id string, timeout time.Duration) error {
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	ctx, cancel := context.WithTimeout(polling(ctx), timeout)
 	defer cancel()
 	ticker := time.NewTicker(10 * time.Second)
 	defer ticker.Stop()

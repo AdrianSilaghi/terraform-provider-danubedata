@@ -40,6 +40,7 @@ type StorageBucket struct {
 	UserID             int             `json:"user_id"`
 	CanBeModified      bool            `json:"can_be_modified"`
 	CanBeDestroyed     bool            `json:"can_be_destroyed"`
+	DeleteProtection   *bool           `json:"delete_protection"`
 }
 
 // StorageTags accepts the empty PHP array emitted for buckets without tags.
@@ -69,6 +70,7 @@ type CreateStorageBucketRequest struct {
 	CorsConfiguration  json.RawMessage   `json:"cors_configuration,omitempty"`
 	LifecycleRules     json.RawMessage   `json:"lifecycle_rules,omitempty"`
 	Tags               map[string]string `json:"tags,omitempty"`
+	DeleteProtection   *bool             `json:"delete_protection,omitempty"`
 }
 
 // UpdateStorageBucketRequest represents a request to update a storage bucket
@@ -217,7 +219,7 @@ func (c *Client) ListStorageBuckets(ctx context.Context) ([]StorageBucket, error
 
 // WaitForStorageBucketStatus waits for a storage bucket to reach a target status
 func (c *Client) WaitForStorageBucketStatus(ctx context.Context, id string, targetStatus string, timeout time.Duration) error {
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	ctx, cancel := context.WithTimeout(polling(ctx), timeout)
 	defer cancel()
 	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()
@@ -265,7 +267,7 @@ func (c *Client) WaitForStorageBucketStatus(ctx context.Context, id string, targ
 
 // WaitForStorageBucketDeletion waits for a storage bucket to be deleted
 func (c *Client) WaitForStorageBucketDeletion(ctx context.Context, id string, timeout time.Duration) error {
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	ctx, cancel := context.WithTimeout(polling(ctx), timeout)
 	defer cancel()
 	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()

@@ -13,7 +13,7 @@ import (
 )
 
 func waitStateBody(status string) string {
-	return fmt.Sprintf(`{"status":%q,"instance":{"status":%q},"container":{"status":%q},"bucket":{"status":%q}}`, status, status, status, status)
+	return fmt.Sprintf(`{"status":%q,"instance":{"id":"id","status":%q},"container":{"id":"id","status":%q},"bucket":{"status":%q}}`, status, status, status, status)
 }
 
 func snapshotStateBody(status string) string {

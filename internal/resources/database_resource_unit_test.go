@@ -1,6 +1,8 @@
 package resources
 
 import (
+	"encoding/json"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"testing"
 
 	"github.com/AdrianSilaghi/terraform-provider-danubedata/internal/client"
@@ -35,7 +37,7 @@ func TestMapDatabaseToState_UpdatesParameterGroupIDWhenPresent(t *testing.T) {
 	data := &DatabaseResourceModel{
 		ParameterGroupID: types.StringValue("pg-old"),
 	}
-	newID := "pg-new"
+	newID := json.Number("42")
 	database := &client.DatabaseInstance{
 		ID:               "db-1",
 		Name:             "my-database",
@@ -46,8 +48,8 @@ func TestMapDatabaseToState_UpdatesParameterGroupIDWhenPresent(t *testing.T) {
 
 	r.mapDatabaseToState(database, data)
 
-	if data.ParameterGroupID.ValueString() != "pg-new" {
-		t.Errorf("ParameterGroupID = %v, want pg-new", data.ParameterGroupID.ValueString())
+	if data.ParameterGroupID.ValueString() != "42" {
+		t.Errorf("ParameterGroupID = %v, want 42", data.ParameterGroupID.ValueString())
 	}
 }
 
@@ -109,5 +111,18 @@ func TestDatabaseNeedsStorageGrow(t *testing.T) {
 					tt.planned, tt.actualGB, target, needed, tt.wantTarget, tt.wantNeeded)
 			}
 		})
+	}
+}
+
+func TestMapDatabasePublicOverridesAndSnapshotDrift(t *testing.T) {
+	model := DatabaseResourceModel{ParameterGroupID: types.StringValue("22"), AutomatedSnapshotsEnabled: types.BoolValue(true), Configuration: types.MapValueMust(types.StringType, map[string]attr.Value{"statement_timeout": types.StringValue("5"), "lock_timeout": types.StringValue("1"), "app.private": types.StringValue("managed")})}
+	db := client.DatabaseInstance{}
+	if err := json.Unmarshal([]byte(`{"readable_configuration_keys":["statement_timeout","lock_timeout"],"configuration":{"statement_timeout":"10","unknown":"ignore"},"parameter_group_id":null,"automated_snapshots_enabled":false}`), &db); err != nil {
+		t.Fatal(err)
+	}
+	(&DatabaseResource{}).mapDatabaseToState(&db, &model)
+	m := model.Configuration.Elements()
+	if !model.ParameterGroupID.IsNull() || model.AutomatedSnapshotsEnabled.ValueBool() || len(m) != 2 || !m["statement_timeout"].Equal(types.StringValue("10")) || !m["app.private"].Equal(types.StringValue("managed")) {
+		t.Fatalf("unexpected database readback: group=%v snapshot=%v overrides=%v", model.ParameterGroupID, model.AutomatedSnapshotsEnabled, m)
 	}
 }

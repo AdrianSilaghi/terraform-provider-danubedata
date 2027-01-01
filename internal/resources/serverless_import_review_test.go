@@ -63,7 +63,7 @@ func TestImportedPrivateGitRuntimeEditPreservesAuth(t *testing.T) {
 	}
 	prior := tfsdk.State{Schema: schemaResp.Schema}
 	if diags := prior.Set(ctx, &ServerlessResourceModel{
-		ID: types.StringValue("private-1"), EnvironmentVariables: types.MapNull(types.StringType),
+		ID: types.StringValue("private-1"), SecretEnvironmentSources: types.MapNull(types.StringType), EnvironmentVariables: types.MapNull(types.StringType),
 		Timeouts: timeouts.Value{Object: types.ObjectNull(map[string]attr.Type{"create": types.StringType, "update": types.StringType, "delete": types.StringType})},
 	}); diags.HasError() {
 		t.Fatal(diags)

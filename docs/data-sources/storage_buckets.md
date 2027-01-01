@@ -57,6 +57,7 @@ This data source has no arguments.
 * `buckets` - List of storage buckets. Each bucket contains:
   * `id` - Unique identifier for the bucket.
   * `name` - Name of the bucket.
+  * `delete_protection` - Whether deleting the bucket is refused. Null if the API does not report it.
   * `display_name` - Human-readable display name. Null if not set.
   * `status` - Current status (`pending`, `creating`, `active`, `updating`, `error`, `destroying`).
   * `region` - Region where the bucket is located.

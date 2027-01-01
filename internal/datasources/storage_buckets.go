@@ -22,6 +22,7 @@ type StorageBucketsDataSourceModel struct {
 }
 
 type StorageBucketModel struct {
+	DeleteProtection  types.Bool    `tfsdk:"delete_protection"`
 	ID                types.String  `tfsdk:"id"`
 	Name              types.String  `tfsdk:"name"`
 	DisplayName       types.String  `tfsdk:"display_name"`
@@ -62,6 +63,7 @@ func (d *StorageBucketsDataSource) Schema(ctx context.Context, req datasource.Sc
 				Computed:    true,
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
+						"delete_protection": schema.BoolAttribute{Description: "Whether deleting the bucket is refused.", Computed: true},
 						"id": schema.StringAttribute{
 							Description: "Unique identifier for the storage bucket.",
 							Computed:    true,
@@ -172,6 +174,7 @@ func (d *StorageBucketsDataSource) Read(ctx context.Context, req datasource.Read
 	data.Buckets = make([]StorageBucketModel, len(buckets))
 	for i, b := range buckets {
 		data.Buckets[i] = StorageBucketModel{
+			DeleteProtection:  types.BoolPointerValue(b.DeleteProtection),
 			ID:                types.StringValue(b.ID),
 			Name:              types.StringValue(b.Name),
 			Status:            types.StringValue(b.Status),

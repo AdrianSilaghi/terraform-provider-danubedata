@@ -3,6 +3,7 @@ package resources
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/AdrianSilaghi/terraform-provider-danubedata/internal/client"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
@@ -180,6 +181,25 @@ func (r *StaticSiteResource) Delete(ctx context.Context, req resource.DeleteRequ
 		}
 		resp.Diagnostics.AddError("Failed to delete static site", err.Error())
 		return
+	}
+	// DELETE queues a removal job. Keep the ID until the API confirms absence.
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Minute)
+	defer cancel()
+	for {
+		_, err := r.client.GetStaticSite(ctx, data.ID.ValueString())
+		if client.IsNotFound(err) {
+			return
+		}
+		if err != nil {
+			resp.Diagnostics.AddError("Failed to confirm static site deletion", err.Error())
+			return
+		}
+		select {
+		case <-ctx.Done():
+			resp.Diagnostics.AddError("Timed out waiting for static site deletion", ctx.Err().Error())
+			return
+		case <-time.After(3 * time.Second):
+		}
 	}
 }
 

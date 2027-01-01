@@ -69,6 +69,7 @@ terraform import danubedata_static_site.example 7c3e5a91-42bd-4f08-9a17-5d8b0c6e
   outside this resource.
 - Creating the resource does not publish content. Deploy with the `danube` CLI
   or from CI/CD after the site exists.
+- Destroy requires `static-site:delete`. The provider waits for the removal job to finish before releasing the site ID from state.
 - Custom domains are managed separately, with `danubedata_static_site_domain`.
 - Pin the project with provider `team_id` or `DANUBEDATA_TEAM_ID`. Otherwise,
   a project-locked token uses its project and an account-wide token uses the

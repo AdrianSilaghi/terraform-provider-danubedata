@@ -220,7 +220,7 @@ func (c *Client) DeleteVpsSnapshot(ctx context.Context, id int64) error {
 
 // WaitForVpsSnapshotStatus waits for a VPS snapshot to reach a target status
 func (c *Client) WaitForVpsSnapshotStatus(ctx context.Context, id int64, targetStatus string, timeout time.Duration) error {
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	ctx, cancel := context.WithTimeout(polling(ctx), timeout)
 	defer cancel()
 	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()
@@ -309,7 +309,7 @@ func (c *Client) DeleteCacheSnapshot(ctx context.Context, id int64) error {
 
 // WaitForCacheSnapshotStatus waits for a cache snapshot to reach a target status
 func (c *Client) WaitForCacheSnapshotStatus(ctx context.Context, id int64, targetStatus string, timeout time.Duration) error {
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	ctx, cancel := context.WithTimeout(polling(ctx), timeout)
 	defer cancel()
 	ticker := time.NewTicker(10 * time.Second)
 	defer ticker.Stop()
@@ -397,7 +397,7 @@ func (c *Client) DeleteDatabaseSnapshot(ctx context.Context, id int64) error {
 
 // WaitForDatabaseSnapshotStatus waits for a database snapshot to reach a target status
 func (c *Client) WaitForDatabaseSnapshotStatus(ctx context.Context, id int64, targetStatus string, timeout time.Duration) error {
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	ctx, cancel := context.WithTimeout(polling(ctx), timeout)
 	defer cancel()
 	ticker := time.NewTicker(10 * time.Second)
 	defer ticker.Stop()

@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2027-01-02
+
+- Manage Kafka queues, SCRAM users and ACLs, and schema registry settings. Queue resources also support RabbitMQ. Kafka clusters support `broker_count`, in-place plan changes and automated snapshots.
+- Refuse during planning what the API refuses: more than 50 firewall rules, more than 100 `source_ips` in a rule, and a serverless `slug` that does not start with a letter.
+- Manage Kubernetes clusters and pools, managed apps, floating IPs, VPS volumes, firewall attachments, MySQL high availability, serverless schedules and volumes, bucket policies, project settings, registry credentials, uptime checks and alert rules.
+- Use the published provider with OpenTofu or Terraform through the explicit Terraform Registry address.
+- `delete_protection` on `danubedata_vps`, `danubedata_database` and `danubedata_storage_bucket`, and on their data sources. While it is on, DanubeData refuses to delete the resource (and to reinstall or restore over a VPS or database), so `terraform destroy` and replacements fail at `plan` until it is turned off in an earlier apply.
+- The new long-running resources take a `timeouts` block.
+- `version` on `danubedata_managed_app` and `danubedata_queue` is used only at creation, so an upgrade made in the console never replaces the instance.
+- Reads are retried on 429 (honouring `Retry-After`), 5xx and network errors, so one bad status check no longer fails a wait. Creates send an `Idempotency-Key` and are retried with the same key when the answer is lost.
+- A validation error on a serverless container shows the field messages again, without environment variables.
+- Add the `danubedata_kubernetes_clusters`, `danubedata_managed_apps` and `danubedata_vps_volumes` data sources.
+- Refuse during planning queue names over 40 characters (24 for Kafka), app names over 42 and more than 50 `source_instance_ids` in a firewall rule.
+- Fix: a change to one argument no longer sends unrelated settings. Values that were only unknown in the plan were read as changes: a VPS update could request a resize, and a database update could turn storage autoscaling off.
+
 ## [0.4.1] - 2026-12-25
 
 ### Changed
@@ -244,6 +259,8 @@ Unit-test fixtures were rewritten to encode the current API contract, so this cl
 - Complete infrastructure example
 
 [Unreleased]: https://github.com/AdrianSilaghi/terraform-provider-danubedata/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/AdrianSilaghi/terraform-provider-danubedata/compare/v0.4.0...v0.4.1
+[0.5.0]: https://github.com/AdrianSilaghi/terraform-provider-danubedata/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/AdrianSilaghi/terraform-provider-danubedata/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/AdrianSilaghi/terraform-provider-danubedata/compare/v0.3.4...v0.4.0
 [0.3.4]: https://github.com/AdrianSilaghi/terraform-provider-danubedata/compare/v0.3.3...v0.3.4

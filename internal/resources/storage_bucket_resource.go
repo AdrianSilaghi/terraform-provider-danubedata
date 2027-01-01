@@ -61,6 +61,7 @@ type StorageBucketResourceModel struct {
 	MonthlyCost        types.Float64  `tfsdk:"monthly_cost"`
 	CreatedAt          types.String   `tfsdk:"created_at"`
 	UpdatedAt          types.String   `tfsdk:"updated_at"`
+	DeleteProtection   types.Bool     `tfsdk:"delete_protection"`
 	Timeouts           timeouts.Value `tfsdk:"timeouts"`
 }
 
@@ -76,6 +77,7 @@ func (r *StorageBucketResource) Schema(ctx context.Context, req resource.SchemaR
 	resp.Schema = schema.Schema{
 		Description: "Manages a DanubeData S3-compatible storage bucket.",
 		Attributes: map[string]schema.Attribute{
+			"delete_protection": deleteProtectionAttribute("to delete the bucket (objects in it can still be changed and deleted)"),
 			"id": schema.StringAttribute{
 				Description: "Unique identifier for the storage bucket.",
 				Computed:    true,
@@ -153,7 +155,7 @@ func (r *StorageBucketResource) Schema(ctx context.Context, req resource.SchemaR
 				},
 			},
 			"encryption_kms_key_id": schema.StringAttribute{
-				Description: "KMS key ID required for sse-kms. The API does not return this value on read.",
+				Description: "KMS key ID required for sse-kms. The provider does not read this value back from the API.",
 				Optional:    true, Sensitive: true,
 			},
 			"object_lock_enabled": schema.BoolAttribute{
@@ -264,6 +266,9 @@ func (r *StorageBucketResource) Create(ctx context.Context, req resource.CreateR
 		EncryptionEnabled: data.EncryptionEnabled.ValueBool(),
 		ObjectLockEnabled: data.ObjectLockEnabled.ValueBool(),
 	}
+	if !data.DeleteProtection.IsUnknown() {
+		createReq.DeleteProtection = data.DeleteProtection.ValueBoolPointer()
+	}
 	if data.ObjectLockEnabled.ValueBool() && !data.VersioningEnabled.ValueBool() {
 		resp.Diagnostics.AddError("Invalid Object Lock settings", "Object Lock requires versioning_enabled = true.")
 		return
@@ -370,7 +375,11 @@ func (r *StorageBucketResource) Create(ctx context.Context, req resource.CreateR
 		}
 	}
 
+	wantProtection := data.DeleteProtection.ValueBool()
 	r.mapBucketToState(bucket, &data)
+	if err := requireDeleteProtection(wantProtection, bucket.DeleteProtection, &data.DeleteProtection, bucket.ID); err != nil {
+		resp.Diagnostics.AddError("Delete protection is not on", err.Error())
+	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
@@ -432,6 +441,11 @@ func (r *StorageBucketResource) Update(ctx context.Context, req resource.UpdateR
 
 	ctx, cancel := context.WithTimeout(ctx, updateTimeout)
 	defer cancel()
+
+	if err := changeDeleteProtection(ctx, data.DeleteProtection, state.DeleteProtection, data.ID.ValueString(), r.client.SetStorageBucketDeleteProtection); err != nil {
+		resp.Diagnostics.AddError("Failed to change bucket delete protection", err.Error())
+		return
+	}
 
 	// Build update request
 	updateReq := client.UpdateStorageBucketRequest{}
@@ -626,6 +640,10 @@ func (r *StorageBucketResource) Delete(ctx context.Context, req resource.DeleteR
 	}
 }
 
+func (r *StorageBucketResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	refuseProtectedRemoval(ctx, req, resp)
+}
+
 func (r *StorageBucketResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
 }
@@ -633,6 +651,7 @@ func (r *StorageBucketResource) ImportState(ctx context.Context, req resource.Im
 func (r *StorageBucketResource) mapBucketToState(bucket *client.StorageBucket, data *StorageBucketResourceModel) {
 	data.ID = types.StringValue(bucket.ID)
 	data.Name = types.StringValue(bucket.Name)
+	mapDeleteProtection(bucket.DeleteProtection, &data.DeleteProtection)
 	data.Status = types.StringValue(bucket.Status)
 	data.Region = types.StringValue(bucket.Region)
 	data.EndpointURL = types.StringValue(bucket.EndpointURL)

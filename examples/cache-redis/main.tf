@@ -4,7 +4,7 @@
 terraform {
   required_providers {
     danubedata = {
-      source  = "AdrianSilaghi/danubedata"
+      source  = "registry.terraform.io/AdrianSilaghi/danubedata"
       version = "~> 0.4"
     }
   }

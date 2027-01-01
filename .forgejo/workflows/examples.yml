@@ -1,0 +1,51 @@
+name: Test provider compatibility
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  examples:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        include:
+          - engine: terraform
+            url: https://releases.hashicorp.com/terraform/1.14.3/terraform_1.14.3_linux_amd64.zip
+            sha256: 178b2a602251bb68b94732aceca2cc1023d87597cb83dba92cab31b6689edb4d
+          - engine: tofu
+            url: https://github.com/opentofu/opentofu/releases/download/v1.13.9/tofu_1.13.9_linux_amd64.zip
+            sha256: bc44eb6b06446ba83bd4072114891987f590f66cca712737a7f1147c50c539ce
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Validate examples and run provider tests
+        shell: bash
+        env:
+          ENGINE: ${{ matrix.engine }}
+          ARCHIVE_URL: ${{ matrix.url }}
+          SHA256: ${{ matrix.sha256 }}
+        run: |
+          set -euo pipefail
+          tools_dir=$(mktemp -d)
+          trap 'rm -rf "$tools_dir"' EXIT
+          curl --fail --silent --show-error --location --retry 3 "$ARCHIVE_URL" -o "$tools_dir/cli.zip"
+          printf '%s  %s\n' "$SHA256" "$tools_dir/cli.zip" | sha256sum --check
+          unzip -q "$tools_dir/cli.zip" "$ENGINE" -d "$tools_dir"
+          scripts/validate-examples.sh "$tools_dir/$ENGINE"
+          if [[ "$ENGINE" == terraform ]]; then
+            python3 audits/configuration_contract.py --check
+          else
+            export TF_ACC_PROVIDER_HOST=registry.opentofu.org TF_ACC_PROVIDER_NAMESPACE=hashicorp
+          fi
+          TF_ACC= TF_ACC_TERRAFORM_PATH="$tools_dir/$ENGINE" go test -race ./...

@@ -3,7 +3,11 @@ package client
 import (
 	"context"
 	"fmt"
+	"regexp"
+	"strings"
 )
+
+var managedResourceID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]*$`)
 
 // StaticSite represents a DanubeData static site (pages).
 type StaticSite struct {
@@ -65,14 +69,23 @@ func (c *Client) CreateStaticSite(ctx context.Context, req CreateStaticSiteReque
 	if err := c.doRequest(ctx, "POST", "/static-sites", req, &resp); err != nil {
 		return nil, err
 	}
+	if !managedResourceID.MatchString(resp.Data.ID) || resp.Data.Name != req.Name {
+		return nil, fmt.Errorf("unexpected created static site identity")
+	}
 	return &resp.Data, nil
 }
 
 // GetStaticSite retrieves a static site by ID.
 func (c *Client) GetStaticSite(ctx context.Context, id string) (*StaticSite, error) {
+	if !managedResourceID.MatchString(id) {
+		return nil, fmt.Errorf("invalid static site ID")
+	}
 	var resp staticSiteResponse
 	if err := c.doRequest(ctx, "GET", fmt.Sprintf("/static-sites/%s", id), nil, &resp); err != nil {
 		return nil, err
+	}
+	if resp.Data.ID != id || resp.Data.Name == "" {
+		return nil, fmt.Errorf("unexpected static site identity")
 	}
 	return &resp.Data, nil
 }
@@ -97,34 +110,60 @@ func (c *Client) ListStaticSites(ctx context.Context, teamID int) ([]StaticSite,
 
 // DeleteStaticSite deletes a static site.
 func (c *Client) DeleteStaticSite(ctx context.Context, id string) error {
+	if !managedResourceID.MatchString(id) {
+		return fmt.Errorf("invalid static site ID")
+	}
 	return c.doRequest(ctx, "DELETE", fmt.Sprintf("/static-sites/%s", id), nil, nil)
 }
 
 // ListStaticSiteDomains lists all domains for a static site.
 func (c *Client) ListStaticSiteDomains(ctx context.Context, siteID string) ([]StaticSiteDomain, error) {
+	if !managedResourceID.MatchString(siteID) {
+		return nil, fmt.Errorf("invalid static site ID")
+	}
 	var resp listStaticSiteDomainsResponse
 	if err := c.doRequest(ctx, "GET", fmt.Sprintf("/static-sites/%s/domains", siteID), nil, &resp); err != nil {
 		return nil, err
+	}
+	if resp.Data == nil {
+		return nil, fmt.Errorf("missing static site domain list")
+	}
+	for _, d := range resp.Data {
+		if !managedResourceID.MatchString(d.ID) || d.Domain == "" {
+			return nil, fmt.Errorf("invalid static site domain identity")
+		}
 	}
 	return resp.Data, nil
 }
 
 // AddStaticSiteDomain adds a custom domain to a static site.
 func (c *Client) AddStaticSiteDomain(ctx context.Context, siteID string, req AddStaticSiteDomainRequest) (*StaticSiteDomain, error) {
+	if !managedResourceID.MatchString(siteID) {
+		return nil, fmt.Errorf("invalid static site ID")
+	}
 	var resp staticSiteDomainResponse
 	if err := c.doRequest(ctx, "POST", fmt.Sprintf("/static-sites/%s/domains", siteID), req, &resp); err != nil {
 		return nil, err
+	}
+	if !managedResourceID.MatchString(resp.Data.ID) || !strings.EqualFold(resp.Data.Domain, req.Domain) {
+		return nil, fmt.Errorf("unexpected created static site domain identity")
 	}
 	return &resp.Data, nil
 }
 
 // DeleteStaticSiteDomain removes a domain from a static site.
 func (c *Client) DeleteStaticSiteDomain(ctx context.Context, siteID, domainID string) error {
+	if !managedResourceID.MatchString(siteID) || !managedResourceID.MatchString(domainID) {
+		return fmt.Errorf("invalid static site or domain ID")
+	}
 	return c.doRequest(ctx, "DELETE", fmt.Sprintf("/static-sites/%s/domains/%s", siteID, domainID), nil, nil)
 }
 
 // VerifyStaticSiteDomain triggers verification of a custom domain.
 func (c *Client) VerifyStaticSiteDomain(ctx context.Context, siteID, domainID string) error {
+	if !managedResourceID.MatchString(siteID) || !managedResourceID.MatchString(domainID) {
+		return fmt.Errorf("invalid static site or domain ID")
+	}
 	return c.doRequest(ctx, "POST", fmt.Sprintf("/static-sites/%s/domains/%s/verify", siteID, domainID), nil, nil)
 }
 

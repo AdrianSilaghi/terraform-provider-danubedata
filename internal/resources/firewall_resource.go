@@ -6,6 +6,7 @@ import (
 
 	"github.com/AdrianSilaghi/terraform-provider-danubedata/internal/client"
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
+	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -104,6 +105,7 @@ func (r *FirewallResource) Schema(ctx context.Context, req resource.SchemaReques
 				Optional:      true,
 				Computed:      true,
 				PlanModifiers: []planmodifier.List{listplanmodifier.UseStateForUnknown()},
+				Validators:    []validator.List{listvalidator.SizeAtMost(50)},
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
 						"id": schema.StringAttribute{
@@ -153,6 +155,7 @@ func (r *FirewallResource) Schema(ctx context.Context, req resource.SchemaReques
 							Optional:      true,
 							Computed:      true,
 							PlanModifiers: []planmodifier.List{listplanmodifier.UseStateForUnknown()},
+							Validators:    []validator.List{listvalidator.SizeAtMost(50)},
 							NestedObject: schema.NestedAttributeObject{Attributes: map[string]schema.Attribute{
 								"id":   schema.StringAttribute{Required: true},
 								"type": schema.StringAttribute{Required: true},
@@ -174,6 +177,7 @@ func (r *FirewallResource) Schema(ctx context.Context, req resource.SchemaReques
 							Computed:      true,
 							PlanModifiers: []planmodifier.List{listplanmodifier.UseStateForUnknown()},
 							ElementType:   types.StringType,
+							Validators:    []validator.List{listvalidator.SizeAtMost(100)},
 						},
 						"order": schema.Int64Attribute{
 							Description:   "Rule evaluation order (lower numbers are evaluated first).",

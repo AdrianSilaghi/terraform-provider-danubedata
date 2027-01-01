@@ -234,6 +234,10 @@ func (r *DatabaseReplicaResource) Delete(ctx context.Context, req resource.Delet
 	}
 }
 
+func (r *DatabaseReplicaResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	refuseOrphaningProtected(ctx, req, resp, "database_instance_id", databaseProtected(r.client))
+}
+
 func (r *DatabaseReplicaResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	// Expected format: {database_instance_id}:{replica_index}
 	parts := strings.SplitN(req.ID, ":", 2)

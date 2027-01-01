@@ -58,7 +58,8 @@ func TestDataSourcesDoNotHideAPIFailures(t *testing.T) {
 					resp := datasource.ReadResponse{State: tfsdk.State{Schema: schema.Schema}}
 					before := requests.Load()
 					d.Read(ctx, req, &resp)
-					if requests.Load() != before+1 {
+					// A 500 is retried, a 403 is not.
+					if requests.Load() == before || (status == http.StatusForbidden && requests.Load() != before+1) {
 						t.Fatal("test did not reach the API")
 					}
 					if !resp.Diagnostics.HasError() {
