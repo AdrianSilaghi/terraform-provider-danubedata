@@ -7,11 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2027-01-02
+
 - Manage Kafka queues, SCRAM users and ACLs, and schema registry settings. Queue resources also support RabbitMQ. Kafka clusters support `broker_count`, in-place plan changes and automated snapshots.
 - Refuse during planning what the API refuses: more than 50 firewall rules, more than 100 `source_ips` in a rule, and a serverless `slug` that does not start with a letter.
 - Manage Kubernetes clusters and pools, managed apps, floating IPs, VPS volumes, firewall attachments, MySQL high availability, serverless schedules and volumes, bucket policies, project settings, registry credentials, uptime checks and alert rules.
 - Use the published provider with OpenTofu or Terraform through the explicit Terraform Registry address.
-- Deploy the companion DanubeData API before releasing this provider. It exposes pool and firewall membership, MySQL HA, notification identity, cache and database overrides, and VPS settings. It also accepts the automated snapshot preference when creating a VPS, serves delete protection and honours `Idempotency-Key` on creates. Do not release before the published API document lists both the `delete-protection` routes and the `Idempotency-Key` header on creates: an older API ignores `delete_protection`, and runs a create again each time it is repeated.
 - `delete_protection` on `danubedata_vps`, `danubedata_database` and `danubedata_storage_bucket`, and on their data sources. While it is on, DanubeData refuses to delete the resource (and to reinstall or restore over a VPS or database), so `terraform destroy` and replacements fail at `plan` until it is turned off in an earlier apply.
 - The new long-running resources take a `timeouts` block.
 - `version` on `danubedata_managed_app` and `danubedata_queue` is used only at creation, so an upgrade made in the console never replaces the instance.
@@ -258,6 +259,8 @@ Unit-test fixtures were rewritten to encode the current API contract, so this cl
 - Complete infrastructure example
 
 [Unreleased]: https://github.com/AdrianSilaghi/terraform-provider-danubedata/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/AdrianSilaghi/terraform-provider-danubedata/compare/v0.4.0...v0.4.1
+[0.5.0]: https://github.com/AdrianSilaghi/terraform-provider-danubedata/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/AdrianSilaghi/terraform-provider-danubedata/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/AdrianSilaghi/terraform-provider-danubedata/compare/v0.3.4...v0.4.0
 [0.3.4]: https://github.com/AdrianSilaghi/terraform-provider-danubedata/compare/v0.3.3...v0.3.4
