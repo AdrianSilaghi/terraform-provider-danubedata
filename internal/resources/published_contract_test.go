@@ -16,13 +16,21 @@ func TestUnitPublishedLimitsRefusedAtPlan(t *testing.T) {
 	rule := `{action="allow",direction="inbound",protocol="tcp",port=80}`
 	sources := `"10.0.0.1"` + strings.Repeat(`,"10.0.0.1"`, 100)
 	for name, tc := range map[string]struct{ typ, body, want string }{
-		"rules":   {"firewall", `rules=[` + rule + strings.Repeat(","+rule, 50) + `]`, `at most 50`},
-		"sources": {"firewall", `rules=[{action="allow",direction="inbound",protocol="tcp",source_ips=[` + sources + `]}]`, `at most 100`},
-		"slug":    {"serverless", `slug="1app"` + "\n" + `deployment_type="docker_image"` + "\n" + `image="nginx"`, `starting with a letter`},
-		"brokers": {"queue", `broker="rabbitmq"` + "\n" + `resource_profile="micro"` + "\n" + `broker_count=3`, `Only a Kafka cluster`},
+		"rules":            {"firewall", `rules=[` + rule + strings.Repeat(","+rule, 50) + `]`, `at most 50`},
+		"sources":          {"firewall", `rules=[{action="allow",direction="inbound",protocol="tcp",source_ips=[` + sources + `]}]`, `at most 100`},
+		"source resources": {"firewall", `rules=[{action="allow",direction="inbound",protocol="tcp",port=80,source_instance_ids=[` + strings.Repeat(`{id="a",type="vps"},`, 51) + `]}]`, `at most 50`},
+		"queue name":       {"queue", `broker="rabbitmq"` + "\n" + `resource_profile="micro"`, `between 2 and 40`},
+		"kafka name":       {"queue", `broker="kafka"` + "\n" + `resource_profile="kafka-small"`, `at most 24`},
+		"app name":         {"managed_app", `app_type="wordpress"` + "\n" + `subdomain="blog"` + "\n" + `resource_profile="small"` + "\n" + `datacenter="fsn1"`, `between 2 and 42`},
+		"slug":             {"serverless", `slug="1app"` + "\n" + `deployment_type="docker_image"` + "\n" + `image="nginx"`, `starting with a letter`},
+		"brokers":          {"queue", `broker="rabbitmq"` + "\n" + `resource_profile="micro"` + "\n" + `broker_count=3`, `Only a Kafka cluster`},
 	} {
 		t.Run(name, func(t *testing.T) {
-			config := fmt.Sprintf("provider \"danubedata\" {\nbase_url=\"http://127.0.0.1:1\"\napi_token=\"offline-test\"\n}\nresource \"danubedata_%s\" \"demo\" {\nname=\"demo-app\"\n%s\n}", tc.typ, tc.body)
+			resourceName := "demo-app"
+			if long, ok := map[string]int{"queue name": 41, "kafka name": 25, "app name": 43}[name]; ok {
+				resourceName = strings.Repeat("a", long)
+			}
+			config := fmt.Sprintf("provider \"danubedata\" {\nbase_url=\"http://127.0.0.1:1\"\napi_token=\"offline-test\"\n}\nresource \"danubedata_%s\" \"demo\" {\nname=%q\n%s\n}", tc.typ, resourceName, tc.body)
 			// Terraform wraps diagnostics, so any run of spaces or newlines may separate words.
 			want := regexp.MustCompile(strings.ReplaceAll(tc.want, " ", `\s+`))
 			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: acctest.ProtoV6ProviderFactories, Steps: []resource.TestStep{{Config: config, PlanOnly: true, ExpectError: want}}})

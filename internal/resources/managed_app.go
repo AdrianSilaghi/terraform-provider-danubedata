@@ -4,11 +4,13 @@ import (
 	"context"
 	"fmt"
 	"github.com/AdrianSilaghi/terraform-provider-danubedata/internal/client"
+	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -44,7 +46,7 @@ func (r *managedAppResource) Configure(ctx context.Context, req resource.Configu
 func (r *managedAppResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	fixed := schema.StringAttribute{Required: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}}
 	opt := schema.StringAttribute{Optional: true, Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIfConfigured()}}
-	resp.Schema = schema.Schema{Attributes: map[string]schema.Attribute{"id": schema.StringAttribute{Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}}, "name": fixed, "app_type": fixed, "subdomain": fixed, "resource_profile": schema.StringAttribute{Required: true}, "datacenter": fixed, "version": opt, "admin_user": opt, "status": schema.StringAttribute{Computed: true}, "url": schema.StringAttribute{Computed: true}}}
+	resp.Schema = schema.Schema{Attributes: map[string]schema.Attribute{"id": schema.StringAttribute{Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}}, "name": schema.StringAttribute{Required: true, PlanModifiers: fixed.PlanModifiers, Validators: []validator.String{stringvalidator.LengthBetween(2, 42)}}, "app_type": fixed, "subdomain": fixed, "resource_profile": schema.StringAttribute{Required: true}, "datacenter": fixed, "version": opt, "admin_user": opt, "status": schema.StringAttribute{Computed: true}, "url": schema.StringAttribute{Computed: true}}}
 }
 func (m *appModel) refresh(q *client.ManagedApp) {
 	m.ID = types.StringValue(q.ID)

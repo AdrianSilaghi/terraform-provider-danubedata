@@ -174,6 +174,9 @@ The resource list below describes this source revision. Kafka and the other addi
 | [danubedata_cache_snapshots](docs/data-sources/cache_snapshots.md) | List cache snapshots |
 | [danubedata_database_snapshots](docs/data-sources/database_snapshots.md) | List database snapshots |
 | [danubedata_queues](docs/data-sources/queues.md) | List Kafka and RabbitMQ queues |
+| [danubedata_kubernetes_clusters](docs/data-sources/kubernetes_clusters.md) | List Kubernetes clusters |
+| [danubedata_managed_apps](docs/data-sources/managed_apps.md) | List managed apps |
+| [danubedata_vps_volumes](docs/data-sources/vps_volumes.md) | List VPS volumes |
 | [danubedata_kafka_users](docs/data-sources/kafka_users.md) | List Kafka users |
 
 ## Examples

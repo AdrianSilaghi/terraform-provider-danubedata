@@ -118,6 +118,10 @@ Limits in the dashboard.
 * `update` - (Default `30m`) Time to wait for database updates.
 * `delete` - (Default `15m`) Time to wait for database deletion.
 
+### Delete protection
+
+* `delete_protection` - (Optional) While `true`, DanubeData refuses to delete the database or restore a backup over it. Leaving the argument out keeps the current setting, including one made in the console. Terraform cannot destroy or replace a protected database: set `delete_protection = false`, apply, then make the destructive change. A change that replaces the resource fails if both are in the same apply.
+
 ## Attribute Reference
 
 In addition to the arguments above, the following are exported:

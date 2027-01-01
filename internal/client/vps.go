@@ -49,6 +49,7 @@ type VpsInstance struct {
 	CanBeStopped              bool              `json:"can_be_stopped"`
 	CanBeRebooted             bool              `json:"can_be_rebooted"`
 	CanBeDestroyed            bool              `json:"can_be_destroyed"`
+	DeleteProtection          *bool             `json:"delete_protection"`
 }
 
 // CreateVpsRequest represents a request to create a VPS
@@ -71,6 +72,7 @@ type CreateVpsRequest struct {
 	Password                  *string           `json:"password,omitempty"`
 	PasswordConfirm           *string           `json:"password_confirmation,omitempty"`
 	CustomCloudInit           *string           `json:"custom_cloud_init,omitempty"`
+	DeleteProtection          *bool             `json:"delete_protection,omitempty"`
 }
 
 // UpdateVpsRequest represents a request to update a VPS.

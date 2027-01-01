@@ -199,6 +199,9 @@ func (p *DanubeDataProvider) DataSources(ctx context.Context) []func() datasourc
 
 		// Resource listing data sources
 		datasources.NewQueuesDataSource,
+		datasources.NewKubernetesClustersDataSource,
+		datasources.NewManagedAppsDataSource,
+		datasources.NewVpsVolumesDataSource,
 		datasources.NewManagedAppCatalogDataSource,
 		datasources.NewKafkaUsersDataSource,
 		datasources.NewVpssDataSource,

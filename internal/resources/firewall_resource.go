@@ -155,6 +155,7 @@ func (r *FirewallResource) Schema(ctx context.Context, req resource.SchemaReques
 							Optional:      true,
 							Computed:      true,
 							PlanModifiers: []planmodifier.List{listplanmodifier.UseStateForUnknown()},
+							Validators:    []validator.List{listvalidator.SizeAtMost(50)},
 							NestedObject: schema.NestedAttributeObject{Attributes: map[string]schema.Attribute{
 								"id":   schema.StringAttribute{Required: true},
 								"type": schema.StringAttribute{Required: true},

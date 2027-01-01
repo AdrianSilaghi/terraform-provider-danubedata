@@ -40,6 +40,7 @@ type StorageBucket struct {
 	UserID             int             `json:"user_id"`
 	CanBeModified      bool            `json:"can_be_modified"`
 	CanBeDestroyed     bool            `json:"can_be_destroyed"`
+	DeleteProtection   *bool           `json:"delete_protection"`
 }
 
 // StorageTags accepts the empty PHP array emitted for buckets without tags.
@@ -69,6 +70,7 @@ type CreateStorageBucketRequest struct {
 	CorsConfiguration  json.RawMessage   `json:"cors_configuration,omitempty"`
 	LifecycleRules     json.RawMessage   `json:"lifecycle_rules,omitempty"`
 	Tags               map[string]string `json:"tags,omitempty"`
+	DeleteProtection   *bool             `json:"delete_protection,omitempty"`
 }
 
 // UpdateStorageBucketRequest represents a request to update a storage bucket

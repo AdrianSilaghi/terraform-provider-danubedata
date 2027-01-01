@@ -51,7 +51,7 @@ func (r *QueueResource) Schema(ctx context.Context, req resource.SchemaRequest, 
 	replace := []planmodifier.String{stringplanmodifier.RequiresReplace()}
 	resp.Schema = schema.Schema{Description: "Manage a Kafka cluster or RabbitMQ broker.", Attributes: map[string]schema.Attribute{
 		"id":                          schema.StringAttribute{Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
-		"name":                        schema.StringAttribute{Required: true, PlanModifiers: replace, Validators: []validator.String{stringvalidator.LengthBetween(2, 63), stringvalidator.RegexMatches(regexp.MustCompile("^[a-z0-9][-a-z0-9]*[a-z0-9]$"), "Use lowercase letters, digits and interior hyphens.")}},
+		"name":                        schema.StringAttribute{Required: true, PlanModifiers: replace, Validators: []validator.String{stringvalidator.LengthBetween(2, 40), stringvalidator.RegexMatches(regexp.MustCompile("^[a-z0-9][-a-z0-9]*[a-z0-9]$"), "Use lowercase letters, digits and interior hyphens.")}},
 		"broker":                      schema.StringAttribute{Required: true, Validators: []validator.String{stringvalidator.OneOf("kafka", "rabbitmq")}, PlanModifiers: replace},
 		"resource_profile":            schema.StringAttribute{Required: true},
 		"version":                     schema.StringAttribute{Optional: true, Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIfConfigured()}},
@@ -67,6 +67,9 @@ func (r *QueueResource) ValidateConfig(ctx context.Context, req resource.Validat
 	resp.Diagnostics.Append(req.Config.Get(ctx, &m)...)
 	if resp.Diagnostics.HasError() {
 		return
+	}
+	if m.Broker.ValueString() == "kafka" && len(m.Name.ValueString()) > 24 {
+		resp.Diagnostics.AddAttributeError(path.Root("name"), "Name too long", "A Kafka cluster's name has at most 24 characters.")
 	}
 	if m.Broker.ValueString() == "kafka" && !m.Configuration.IsNull() {
 		resp.Diagnostics.AddError("Unsupported Kafka settings", "Broker configuration may only be set for RabbitMQ.")

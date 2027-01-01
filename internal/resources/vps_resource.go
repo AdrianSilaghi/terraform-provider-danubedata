@@ -75,6 +75,7 @@ type VpsResourceModel struct {
 	DeployedAt                types.String   `tfsdk:"deployed_at"`
 	CreatedAt                 types.String   `tfsdk:"created_at"`
 	UpdatedAt                 types.String   `tfsdk:"updated_at"`
+	DeleteProtection          types.Bool     `tfsdk:"delete_protection"`
 	Timeouts                  timeouts.Value `tfsdk:"timeouts"`
 }
 
@@ -237,6 +238,7 @@ func (r *VpsResource) Schema(ctx context.Context, req resource.SchemaRequest, re
 					stringvalidator.LengthAtMost(10000),
 				},
 			},
+			"delete_protection": deleteProtectionAttribute("to delete the VPS, to reinstall it and to restore a snapshot over it"),
 			"cpu_cores": schema.Int64Attribute{
 				Description: "Number of CPU cores. Derived from resource_profile; read-only.",
 				Computed:    true,
@@ -337,6 +339,7 @@ func (r *VpsResource) Create(ctx context.Context, req resource.CreateRequest, re
 		Datacenter:                data.Datacenter.ValueString(),
 		AuthMethod:                data.AuthMethod.ValueString(),
 		CPUPlatform:               data.CPUPlatform.ValueString(),
+		DeleteProtection:          knownVpsSwitch(data.DeleteProtection),
 	}
 	if !data.NetworkTier.IsNull() && !data.NetworkTier.IsUnknown() {
 		createReq.NetworkTier = data.NetworkTier.ValueString()
@@ -421,8 +424,12 @@ func (r *VpsResource) Create(ctx context.Context, req resource.CreateRequest, re
 		resp.Diagnostics.AddError("Cannot verify VPS snapshot settings", fmt.Sprintf("VPS %s was created, but the target API does not expose automated_snapshots_enabled. Upgrade the API and refresh the existing VPS before retrying.", vps.ID))
 		return
 	}
+	wantProtection := data.DeleteProtection.ValueBool()
 	r.mapVpsToState(vps, &data)
 	r.fetchVpsPassword(ctx, vps.ID, &data)
+	if err := requireDeleteProtection(wantProtection, vps.DeleteProtection, &data.DeleteProtection, vps.ID); err != nil {
+		resp.Diagnostics.AddError("Delete protection is not on", err.Error())
+	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
@@ -473,6 +480,11 @@ func (r *VpsResource) Update(ctx context.Context, req resource.UpdateRequest, re
 	ctx, cancel := context.WithTimeout(ctx, updateTimeout)
 	defer cancel()
 
+	if err := changeDeleteProtection(ctx, data.DeleteProtection, state.DeleteProtection, data.ID.ValueString(), r.client.SetVpsDeleteProtection); err != nil {
+		resp.Diagnostics.AddError("Failed to change VPS delete protection", err.Error())
+		return
+	}
+
 	// Build update request
 	updateReq := client.UpdateVpsRequest{}
 	hasChanges := false
@@ -482,7 +494,8 @@ func (r *VpsResource) Update(ctx context.Context, req resource.UpdateRequest, re
 		hasChanges = true
 	}
 
-	if !data.CPUAllocationType.Equal(state.CPUAllocationType) {
+	// An unconfigured value is unknown in any plan with a change; that is not a resize.
+	if !data.CPUAllocationType.IsUnknown() && !data.CPUAllocationType.Equal(state.CPUAllocationType) {
 		updateReq.CPUAllocationType = data.CPUAllocationType.ValueString()
 		hasChanges = true
 	}
@@ -638,6 +651,7 @@ func extractImageID(fullPath string) string {
 func (r *VpsResource) mapVpsToState(vps *client.VpsInstance, data *VpsResourceModel) {
 	data.ID = types.StringValue(vps.ID)
 	data.Name = types.StringValue(vps.Name)
+	mapDeleteProtection(vps.DeleteProtection, &data.DeleteProtection)
 	if vps.Configuration != nil {
 		data.AutoStart = types.BoolPointerValue(vps.Configuration.AutoStart)
 		data.BackupEnabled = types.BoolPointerValue(vps.Configuration.BackupEnabled)

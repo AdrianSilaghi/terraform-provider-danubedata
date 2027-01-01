@@ -53,3 +53,6 @@ DELETE	/serverless/{}/volumes/{}	DeleteServerlessVolume
 POST	/serverless/{}/volume-backups	CreateServerlessVolumeBackup
 GET	/serverless/{}/volume-backups/{}	GetServerlessVolumeBackup
 DELETE	/serverless/{}/volume-backups/{}	DeleteServerlessVolumeBackup
+GET	/kubernetes	ListKubernetes	
+GET	/apps	ListManagedApps	
+GET	/volumes	ListVpsVolumes	

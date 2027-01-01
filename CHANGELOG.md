@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Use the published provider with OpenTofu or Terraform through the explicit Terraform Registry address.
 - Deploy the companion DanubeData API before releasing this provider. It exposes pool and firewall membership, MySQL HA, notification identity, cache and database overrides, and VPS settings. It also accepts the automated snapshot preference when creating a VPS.
 - `delete_protection` on `danubedata_vps`, `danubedata_database` and `danubedata_storage_bucket`, and on their data sources. While it is on, DanubeData refuses to delete the resource (and to reinstall or restore over a VPS or database), so `terraform destroy` and replacements fail until it is turned off in an earlier apply.
+- Add the `danubedata_kubernetes_clusters`, `danubedata_managed_apps` and `danubedata_vps_volumes` data sources.
+- Refuse during planning queue names over 40 characters (24 for Kafka), app names over 42 and more than 50 `source_instance_ids` in a firewall rule.
+- Fix: a change to one argument no longer sends unrelated settings. Values that were only unknown in the plan were read as changes: a VPS update could request a resize, and a database update could turn storage autoscaling off.
 
 ## [0.4.1] - 2026-12-25
 

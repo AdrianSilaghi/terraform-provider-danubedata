@@ -108,6 +108,10 @@ resource "danubedata_storage_bucket" "records" {
 * `update` - (Default `10m`) Time to wait for bucket updates.
 * `delete` - (Default `10m`) Time to wait for bucket deletion.
 
+### Delete protection
+
+* `delete_protection` - (Optional) While `true`, DanubeData refuses to delete the bucket, through the API and through S3 `DeleteBucket`. Objects in it can still be changed and deleted. Leaving the argument out keeps the current setting, including one made in the console. Terraform cannot destroy or replace a protected bucket: set `delete_protection = false`, apply, then make the destructive change. A change that replaces the resource fails if both are in the same apply.
+
 ## Attribute Reference
 
 In addition to the arguments above, the following are exported:

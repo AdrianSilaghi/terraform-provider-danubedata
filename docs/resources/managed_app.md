@@ -12,4 +12,4 @@ resource "danubedata_managed_app" "blog" {
 }
 ```
 
-The API selects the version and admin username when omitted. Only resource_profile changes are applied in place, and the API accepts growth only. The resize response confirms the requested profile was recorded and the reconciliation job was queued. Other configured changes replace the app, including its storage. The resource reads the admin username, status and URL. Retrieve passwords separately through the credentials API. Import by app UUID.
+`name` has 2 to 42 characters. The API selects the version and admin username when omitted. Only resource_profile changes are applied in place, and the API accepts growth only. The resize response confirms the requested profile was recorded and the reconciliation job was queued. Other configured changes replace the app, including its storage. The resource reads the admin username, status and URL. Retrieve passwords separately through the credentials API. Import by app UUID.

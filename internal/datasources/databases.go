@@ -22,23 +22,24 @@ type DatabasesDataSourceModel struct {
 }
 
 type DatabaseInstanceModel struct {
-	ID              types.String  `tfsdk:"id"`
-	Name            types.String  `tfsdk:"name"`
-	Status          types.String  `tfsdk:"status"`
-	Engine          types.String  `tfsdk:"engine"`
-	Version         types.String  `tfsdk:"version"`
-	DatabaseName    types.String  `tfsdk:"database_name"`
-	Datacenter      types.String  `tfsdk:"datacenter"`
-	NetworkTier     types.String  `tfsdk:"network_tier"`
-	ResourceProfile types.String  `tfsdk:"resource_profile"`
-	CPUCores        types.Int64   `tfsdk:"cpu_cores"`
-	MemorySizeMB    types.Int64   `tfsdk:"memory_size_mb"`
-	StorageSizeGB   types.Int64   `tfsdk:"storage_size_gb"`
-	Endpoint        types.String  `tfsdk:"endpoint"`
-	Port            types.Int64   `tfsdk:"port"`
-	Username        types.String  `tfsdk:"username"`
-	MonthlyCost     types.Float64 `tfsdk:"monthly_cost"`
-	CreatedAt       types.String  `tfsdk:"created_at"`
+	DeleteProtection types.Bool    `tfsdk:"delete_protection"`
+	ID               types.String  `tfsdk:"id"`
+	Name             types.String  `tfsdk:"name"`
+	Status           types.String  `tfsdk:"status"`
+	Engine           types.String  `tfsdk:"engine"`
+	Version          types.String  `tfsdk:"version"`
+	DatabaseName     types.String  `tfsdk:"database_name"`
+	Datacenter       types.String  `tfsdk:"datacenter"`
+	NetworkTier      types.String  `tfsdk:"network_tier"`
+	ResourceProfile  types.String  `tfsdk:"resource_profile"`
+	CPUCores         types.Int64   `tfsdk:"cpu_cores"`
+	MemorySizeMB     types.Int64   `tfsdk:"memory_size_mb"`
+	StorageSizeGB    types.Int64   `tfsdk:"storage_size_gb"`
+	Endpoint         types.String  `tfsdk:"endpoint"`
+	Port             types.Int64   `tfsdk:"port"`
+	Username         types.String  `tfsdk:"username"`
+	MonthlyCost      types.Float64 `tfsdk:"monthly_cost"`
+	CreatedAt        types.String  `tfsdk:"created_at"`
 }
 
 func NewDatabasesDataSource() datasource.DataSource {
@@ -58,6 +59,7 @@ func (d *DatabasesDataSource) Schema(ctx context.Context, req datasource.SchemaR
 				Computed:    true,
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
+						"delete_protection": schema.BoolAttribute{Description: "Whether deleting the database is refused.", Computed: true},
 						"id": schema.StringAttribute{
 							Description: "Unique identifier for the database instance.",
 							Computed:    true,
@@ -167,19 +169,20 @@ func (d *DatabasesDataSource) Read(ctx context.Context, req datasource.ReadReque
 	data.Instances = make([]DatabaseInstanceModel, len(instances))
 	for i, inst := range instances {
 		data.Instances[i] = DatabaseInstanceModel{
-			ID:              types.StringValue(inst.ID),
-			Name:            types.StringValue(inst.Name),
-			Status:          types.StringValue(inst.Status),
-			Engine:          types.StringValue(inst.Engine.Name),
-			Version:         types.StringValue(inst.Version),
-			Datacenter:      types.StringValue(inst.Datacenter),
-			NetworkTier:     types.StringValue(inst.NetworkTier),
-			ResourceProfile: types.StringValue(inst.ResourceProfile),
-			CPUCores:        types.Int64Value(int64(inst.CPUCores)),
-			MemorySizeMB:    types.Int64Value(int64(inst.MemorySizeMB)),
-			StorageSizeGB:   types.Int64Value(int64(inst.StorageSizeGB)),
-			MonthlyCost:     types.Float64Value(inst.MonthlyCostDollars),
-			CreatedAt:       types.StringValue(inst.CreatedAt),
+			DeleteProtection: types.BoolPointerValue(inst.DeleteProtection),
+			ID:               types.StringValue(inst.ID),
+			Name:             types.StringValue(inst.Name),
+			Status:           types.StringValue(inst.Status),
+			Engine:           types.StringValue(inst.Engine.Name),
+			Version:          types.StringValue(inst.Version),
+			Datacenter:       types.StringValue(inst.Datacenter),
+			NetworkTier:      types.StringValue(inst.NetworkTier),
+			ResourceProfile:  types.StringValue(inst.ResourceProfile),
+			CPUCores:         types.Int64Value(int64(inst.CPUCores)),
+			MemorySizeMB:     types.Int64Value(int64(inst.MemorySizeMB)),
+			StorageSizeGB:    types.Int64Value(int64(inst.StorageSizeGB)),
+			MonthlyCost:      types.Float64Value(inst.MonthlyCostDollars),
+			CreatedAt:        types.StringValue(inst.CreatedAt),
 		}
 		if inst.DatabaseName != nil {
 			data.Instances[i].DatabaseName = types.StringValue(*inst.DatabaseName)

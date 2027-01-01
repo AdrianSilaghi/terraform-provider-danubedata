@@ -20,6 +20,7 @@ type KubernetesCluster struct {
 	Family   string           `json:"ip_family"`
 	Status   string           `json:"status"`
 	Endpoint string           `json:"endpoint"`
+	Nodes    int64            `json:"node_count"`
 	Pools    []KubernetesPool `json:"pools"`
 }
 type KubernetesCreate struct {

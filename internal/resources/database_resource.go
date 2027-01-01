@@ -64,6 +64,7 @@ type DatabaseResourceModel struct {
 	DeployedAt                       types.String   `tfsdk:"deployed_at"`
 	CreatedAt                        types.String   `tfsdk:"created_at"`
 	UpdatedAt                        types.String   `tfsdk:"updated_at"`
+	DeleteProtection                 types.Bool     `tfsdk:"delete_protection"`
 	Timeouts                         timeouts.Value `tfsdk:"timeouts"`
 }
 
@@ -79,6 +80,7 @@ func (r *DatabaseResource) Schema(ctx context.Context, req resource.SchemaReques
 	resp.Schema = schema.Schema{
 		Description: "Manages a DanubeData database instance (MySQL, PostgreSQL, or MariaDB).",
 		Attributes: map[string]schema.Attribute{
+			"delete_protection": deleteProtectionAttribute("to delete the database and to restore a backup over it"),
 			"id": schema.StringAttribute{
 				Description: "Unique identifier for the database instance.",
 				Computed:    true,
@@ -296,6 +298,9 @@ func (r *DatabaseResource) Create(ctx context.Context, req resource.CreateReques
 		Datacenter:      data.Datacenter.ValueString(),
 		ResourceProfile: data.ResourceProfile.ValueString(),
 	}
+	if !data.DeleteProtection.IsUnknown() {
+		createReq.DeleteProtection = data.DeleteProtection.ValueBoolPointer()
+	}
 	if !data.NetworkTier.IsNull() && !data.NetworkTier.IsUnknown() {
 		createReq.NetworkTier = data.NetworkTier.ValueString()
 	}
@@ -375,8 +380,12 @@ func (r *DatabaseResource) Create(ctx context.Context, req resource.CreateReques
 	}
 
 	requestedSnapshots := data.AutomatedSnapshotsEnabled
+	wantProtection := data.DeleteProtection.ValueBool()
 	r.mapDatabaseToState(database, &data)
 	r.fetchDatabaseCredentials(ctx, database.ID, &data)
+	if err := requireDeleteProtection(wantProtection, database.DeleteProtection, &data.DeleteProtection, database.ID); err != nil {
+		resp.Diagnostics.AddError("Delete protection is not on", err.Error())
+	}
 
 	// Save state *before* attempting the storage grow and DNS toggle so that a failing
 	// follow-up call doesn't leave the user with a provisioned-but-untracked instance.
@@ -473,6 +482,11 @@ func (r *DatabaseResource) Update(ctx context.Context, req resource.UpdateReques
 	ctx, cancel := context.WithTimeout(ctx, updateTimeout)
 	defer cancel()
 
+	if err := changeDeleteProtection(ctx, data.DeleteProtection, state.DeleteProtection, data.ID.ValueString(), r.client.SetDatabaseDeleteProtection); err != nil {
+		resp.Diagnostics.AddError("Failed to change database delete protection", err.Error())
+		return
+	}
+
 	updateReq := client.UpdateDatabaseRequest{}
 	hasChanges := false
 
@@ -506,8 +520,13 @@ func (r *DatabaseResource) Update(ctx context.Context, req resource.UpdateReques
 		updateReq.Configuration = &config
 		hasChanges = true
 	}
-	if !data.StorageAutoscalingEnabled.Equal(state.StorageAutoscalingEnabled) || !data.StorageAutoscaleThresholdPercent.Equal(state.StorageAutoscaleThresholdPercent) || !data.StorageAutoscaleIncrementGiB.Equal(state.StorageAutoscaleIncrementGiB) {
+	// Unconfigured values are unknown in any plan with a change, and unknown reads as "off".
+	changed := func(plan, prior attr.Value) bool { return !plan.IsUnknown() && !plan.Equal(prior) }
+	if changed(data.StorageAutoscalingEnabled, state.StorageAutoscalingEnabled) || changed(data.StorageAutoscaleThresholdPercent, state.StorageAutoscaleThresholdPercent) || changed(data.StorageAutoscaleIncrementGiB, state.StorageAutoscaleIncrementGiB) {
 		enabled := data.StorageAutoscalingEnabled.ValueBool()
+		if data.StorageAutoscalingEnabled.IsUnknown() {
+			enabled = state.StorageAutoscalingEnabled.ValueBool()
+		}
 		updateReq.StorageAutoscalingEnabled = &enabled
 		if !data.StorageAutoscaleThresholdPercent.IsNull() && !data.StorageAutoscaleThresholdPercent.IsUnknown() {
 			threshold := int(data.StorageAutoscaleThresholdPercent.ValueInt64())
@@ -634,6 +653,7 @@ func (r *DatabaseResource) ImportState(ctx context.Context, req resource.ImportS
 func (r *DatabaseResource) mapDatabaseToState(database *client.DatabaseInstance, data *DatabaseResourceModel) {
 	data.ID = types.StringValue(database.ID)
 	data.Name = types.StringValue(database.Name)
+	mapDeleteProtection(database.DeleteProtection, &data.DeleteProtection)
 	data.Status = types.StringValue(database.Status)
 	engineType := database.Provider.Type
 	if engineType == "" {

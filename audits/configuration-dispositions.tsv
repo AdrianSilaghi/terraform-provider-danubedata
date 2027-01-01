@@ -32,6 +32,7 @@ DELETE /database/{id}/dns	mapped	internal/resources/database_resource.go via Dis
 POST /database/{id}/dns	mapped	internal/resources/database_resource.go via EnableDatabaseDns
 POST /firewalls	partial	Provider owns firewall rules. Deployment is a separate API operation. Attachments use the attach/detach endpoints.
 DELETE /firewalls/{firewall}	mapped	internal/resources/firewall_resource.go via DeleteFirewall
+PUT /database/{databaseInstance}/delete-protection	mapped	internal/resources/database_resource.go via SetDatabaseDeleteProtection
 PUT /firewalls/{firewall}	partial	API rejects inline nonempty attached_instances and deploy=true. Firewall status follows deployment and is computed.
 POST /firewalls/{firewall}/attach	requires-api-release	firewall_attachment reads the attachment list before applying the association. Requires the API readback change.
 POST /firewalls/{firewall}/deploy	operation	An imperative command with no independent desired-state lifecycle.
@@ -153,6 +154,7 @@ DELETE /storage/access-keys/{accessKey}	mapped	internal/resources/storage_access
 POST /storage/buckets	alternate-operation	size_limit_bytes is applied via an immediate bucket PUT after creation.
 DELETE /storage/buckets/{bucket}	mapped	internal/resources/storage_bucket_resource.go via DeleteStorageBucket
 PUT /storage/buckets/{bucket}	mapped	internal/resources/storage_bucket_resource.go via UpdateStorageBucket
+PUT /storage/buckets/{bucket}/delete-protection	mapped	internal/resources/storage_bucket_resource.go via SetStorageBucketDeleteProtection
 PUT /storage/buckets/{bucket}/policy	mapped	internal/resources/bucket_policy.go via BucketPolicy
 POST /storage/buckets/{bucket}/policy/folder-grants	alternate-operation	The bucket policy resource manages equivalent statements via PUT. Folder grant POST appends statements to the same policy.
 POST /support-tickets	account-workflow	An account or approval workflow.
@@ -173,6 +175,7 @@ POST /vps/{vpsInstance}/start	operation	An imperative command with no independen
 POST /vps/{vpsInstance}/stop	operation	An imperative command with no independent desired-state lifecycle.
 POST /vps/{vpsInstance}/volumes	mapped	internal/resources/vps_volume.go via CreateVpsVolume
 DELETE /vps/{vpsInstance}/volumes/{vpsVolume}	mapped	internal/resources/vps_volume.go via DeleteVpsVolume
+PUT /vps/{vpsInstance}/delete-protection	mapped	internal/resources/vps_resource.go via SetVpsDeleteProtection
 PUT /vps/{vpsInstance}/volumes/{vpsVolume}	mapped	internal/resources/vps_volume.go via ResizeVpsVolume
 PUT /webhooks/config	mapped	webhook_config owns URL and enabled status. Secret returned once, unavailable on import. Removing the resource preserves delivery until disabled explicitly.
 POST /webhooks/config/regenerate-secret	operation	An imperative command with no independent desired-state lifecycle.

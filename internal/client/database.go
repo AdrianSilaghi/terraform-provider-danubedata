@@ -55,6 +55,7 @@ type DatabaseInstance struct {
 	CanBeStarted              bool                            `json:"can_be_started"`
 	CanBeStopped              bool                            `json:"can_be_stopped"`
 	CanBeDestroyed            bool                            `json:"can_be_destroyed"`
+	DeleteProtection          *bool                           `json:"delete_protection"`
 }
 
 // CreateDatabaseRequest represents a request to create a database instance
@@ -71,6 +72,7 @@ type CreateDatabaseRequest struct {
 	StorageAutoscalingEnabled        *bool             `json:"storage_autoscaling_enabled,omitempty"`
 	StorageAutoscaleThresholdPercent *int              `json:"storage_autoscale_threshold_percent,omitempty"`
 	StorageAutoscaleIncrementGiB     *int              `json:"storage_autoscale_increment_gib,omitempty"`
+	DeleteProtection                 *bool             `json:"delete_protection,omitempty"`
 }
 
 // UpdateDatabaseRequest represents a request to update a database instance
