@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"github.com/AdrianSilaghi/terraform-provider-danubedata/internal/client"
+	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -13,6 +14,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"strings"
+	"time"
 )
 
 type kubeClient struct{ client *client.Client }
@@ -32,15 +34,16 @@ type kubernetesClusterResource struct{ kubeClient }
 func NewKubernetesClusterResource() resource.Resource { return &kubernetesClusterResource{} }
 
 type kubeClusterModel struct {
-	ID       types.String `tfsdk:"id"`
-	Name     types.String `tfsdk:"name"`
-	Version  types.String `tfsdk:"k8s_version"`
-	Family   types.String `tfsdk:"ip_family"`
-	Pool     types.String `tfsdk:"initial_pool_name"`
-	Plan     types.String `tfsdk:"initial_pool_plan"`
-	Count    types.Int64  `tfsdk:"initial_pool_count"`
-	Endpoint types.String `tfsdk:"endpoint"`
-	Status   types.String `tfsdk:"status"`
+	ID       types.String   `tfsdk:"id"`
+	Name     types.String   `tfsdk:"name"`
+	Version  types.String   `tfsdk:"k8s_version"`
+	Family   types.String   `tfsdk:"ip_family"`
+	Pool     types.String   `tfsdk:"initial_pool_name"`
+	Plan     types.String   `tfsdk:"initial_pool_plan"`
+	Count    types.Int64    `tfsdk:"initial_pool_count"`
+	Endpoint types.String   `tfsdk:"endpoint"`
+	Status   types.String   `tfsdk:"status"`
+	Timeouts timeouts.Value `tfsdk:"timeouts"`
 }
 
 func (r *kubernetesClusterResource) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -56,19 +59,19 @@ func (r *kubernetesClusterResource) Schema(ctx context.Context, req resource.Sch
 	resp.Schema = schema.Schema{Attributes: map[string]schema.Attribute{
 		"id":   schema.StringAttribute{Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 		"name": immutableKubeString(), "k8s_version": immutableKubeString(), "ip_family": schema.StringAttribute{Optional: true, Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIfConfigured()}},
-		"initial_pool_name": immutableKubeString(), "initial_pool_plan": immutableKubeString(), "initial_pool_count": kubeCount(), "endpoint": schema.StringAttribute{Computed: true}, "status": schema.StringAttribute{Computed: true}}}
+		"initial_pool_name": immutableKubeString(), "initial_pool_plan": immutableKubeString(), "initial_pool_count": kubeCount(), "endpoint": schema.StringAttribute{Computed: true}, "status": schema.StringAttribute{Computed: true}}, Blocks: timeoutBlocks(ctx, timeouts.Opts{Create: true, Update: true, Delete: true})}
 }
 func (m *kubeClusterModel) refresh(q *client.KubernetesCluster) error {
-	p := q.Pool(m.Pool.ValueString())
-	if p == nil {
-		return fmt.Errorf("initial pool %q is missing in cluster %s; reconcile cluster ownership", m.Pool.ValueString(), q.ID)
-	}
 	m.ID = types.StringValue(q.ID)
 	m.Name = types.StringValue(q.Name)
 	m.Version = types.StringValue(q.Version)
 	m.Family = types.StringValue(q.Family)
 	m.Status = types.StringValue(q.Status)
 	m.Endpoint = types.StringValue(q.Endpoint)
+	p := q.Pool(m.Pool.ValueString())
+	if p == nil {
+		return fmt.Errorf("initial pool %q is missing in cluster %s; reconcile cluster ownership", m.Pool.ValueString(), q.ID)
+	}
 	m.Plan = types.StringValue(p.Plan)
 	m.Count = types.Int64Value(p.Count)
 	return nil
@@ -80,6 +83,8 @@ func (r *kubernetesClusterResource) Create(ctx context.Context, req resource.Cre
 		return
 	}
 	p := client.KubernetesPool{Name: m.Pool.ValueString(), Plan: m.Plan.ValueString(), Count: m.Count.ValueInt64()}
+	ctx, cancel := withTimeout(ctx, m.Timeouts.Create, 45*time.Minute, &resp.Diagnostics)
+	defer cancel()
 	q, e := r.client.CreateKubernetes(ctx, client.KubernetesCreate{Name: m.Name.ValueString(), Version: m.Version.ValueString(), Family: m.Family.ValueString(), Pools: []client.KubernetesPool{p}})
 	if e != nil {
 		resp.Diagnostics.AddError("Create cluster", e.Error())
@@ -112,7 +117,12 @@ func (r *kubernetesClusterResource) Read(ctx context.Context, req resource.ReadR
 		return
 	}
 	if e == nil {
-		e = m.refresh(q)
+		// The initial pool may be removed once another exists. Keep what state has, so the cluster
+		// can still be planned and destroyed; an import with a wrong pool name has nothing to keep.
+		if e = m.refresh(q); e != nil && !m.Plan.IsNull() {
+			resp.Diagnostics.AddWarning("Initial pool is gone", e.Error())
+			e = nil
+		}
 	}
 	if e != nil {
 		resp.Diagnostics.AddError("Read cluster", e.Error())
@@ -121,11 +131,20 @@ func (r *kubernetesClusterResource) Read(ctx context.Context, req resource.ReadR
 	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
 }
 func (r *kubernetesClusterResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var m kubeClusterModel
+	var old, m kubeClusterModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &old)...)
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &m)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	// Only the pool's size can change here; a change to the timeouts block writes nothing.
+	if m.Count.Equal(old.Count) {
+		m.Status, m.Endpoint, m.Family = old.Status, old.Endpoint, old.Family
+		resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
+		return
+	}
+	ctx, cancel := withTimeout(ctx, m.Timeouts.Update, 45*time.Minute, &resp.Diagnostics)
+	defer cancel()
 	p := client.KubernetesPool{Name: m.Pool.ValueString(), Count: m.Count.ValueInt64()}
 	if e := r.client.ChangeKubernetesPool(ctx, m.ID.ValueString(), "scale", p); e != nil {
 		resp.Diagnostics.AddError("Scale initial pool", e.Error())
@@ -142,11 +161,14 @@ func (r *kubernetesClusterResource) Update(ctx context.Context, req resource.Upd
 	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
 }
 func (r *kubernetesClusterResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
-	var id types.String
-	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("id"), &id)...)
+	var m kubeClusterModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &m)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	ctx, cancel := withTimeout(ctx, m.Timeouts.Delete, 45*time.Minute, &resp.Diagnostics)
+	defer cancel()
+	id := m.ID
 	q, e := r.client.GetKubernetes(ctx, id.ValueString())
 	if client.IsNotFound(e) {
 		return

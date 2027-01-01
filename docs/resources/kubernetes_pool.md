@@ -12,3 +12,15 @@ resource "danubedata_kubernetes_pool" "compute" {
 ```
 
 Changes to node_count scale the named pool. Changing its name, plan or cluster replaces it and drains its workers.
+
+## Timeouts
+
+A `timeouts` block sets how long create, update and delete may take (default `45m`):
+
+```hcl
+timeouts {
+  create = "45m"
+  update = "45m"
+  delete = "45m"
+}
+```

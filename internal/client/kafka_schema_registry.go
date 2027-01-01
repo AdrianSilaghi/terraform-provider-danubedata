@@ -62,7 +62,7 @@ func (c *Client) DisableKafkaSchemaRegistry(ctx context.Context, id string) erro
 }
 
 func (c *Client) WaitKafkaSchemaRegistry(ctx context.Context, id string) (*KafkaSchemaRegistry, error) {
-	ctx, cancel := context.WithTimeout(ctx, 15*time.Minute)
+	ctx, cancel := waitContext(ctx, 15*time.Minute)
 	defer cancel()
 	for {
 		d, e := c.GetKafkaSchemaRegistry(ctx, id)
@@ -82,7 +82,7 @@ func (c *Client) WaitKafkaSchemaRegistry(ctx context.Context, id string) (*Kafka
 		select {
 		case <-ctx.Done():
 			return nil, ctx.Err()
-		case <-time.After(5 * time.Second):
+		case <-time.After(pollInterval):
 		}
 	}
 }

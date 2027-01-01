@@ -166,9 +166,9 @@ DELETE /uptime-checks/{uptimeCheck}	mapped	internal/resources/monitoring.go via 
 PUT /uptime-checks/{uptimeCheck}	mapped	internal/resources/monitoring.go via UpdateMonitoring
 POST /uptime-checks/{uptimeCheck}/test	operation	An imperative command with no independent desired-state lifecycle.
 PATCH /uptime-checks/{uptimeCheck}/toggle	mapped	internal/resources/monitoring.go via SetMonitoringEnabled
-POST /vps	requires-api-release	VPS owns auto_start, backup_enabled, monitoring_enabled and automated_snapshots_enabled. Snapshot selection at create and settings readback require the new API. windows_license_key applies only to the unavailable Windows offering.
+POST /vps	requires-api-release	VPS owns auto_start, monitoring_enabled and automated_snapshots_enabled; backup_enabled has no effect in the API and is left out. Snapshot selection at create and settings readback require the new API. windows_license_key applies only to the unavailable Windows offering.
 DELETE /vps/{vpsInstance}	mapped	internal/resources/vps_resource.go via DeleteVps
-PUT /vps/{vpsInstance}	requires-api-release	VPS owns auto_start, backup_enabled, monitoring_enabled and automated_snapshots_enabled. The API requires a stopped instance and settings readback.
+PUT /vps/{vpsInstance}	requires-api-release	VPS owns auto_start, monitoring_enabled and automated_snapshots_enabled; backup_enabled has no effect in the API and is left out. The API requires a stopped instance and settings readback.
 POST /vps/{vpsInstance}/reboot	operation	An imperative command with no independent desired-state lifecycle.
 POST /vps/{vpsInstance}/reinstall	operation	An imperative command with no independent desired-state lifecycle.
 POST /vps/{vpsInstance}/start	operation	An imperative command with no independent desired-state lifecycle.

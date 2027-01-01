@@ -3,10 +3,12 @@ package resources
 import (
 	"context"
 	"github.com/AdrianSilaghi/terraform-provider-danubedata/internal/client"
+	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"time"
 )
 
 type kubernetesPoolResource struct{ kubeClient }
@@ -14,18 +16,19 @@ type kubernetesPoolResource struct{ kubeClient }
 func NewKubernetesPoolResource() resource.Resource { return &kubernetesPoolResource{} }
 
 type kubePoolModel struct {
-	Cluster types.String `tfsdk:"cluster_id"`
-	Name    types.String `tfsdk:"name"`
-	Plan    types.String `tfsdk:"plan"`
-	Count   types.Int64  `tfsdk:"node_count"`
-	Status  types.String `tfsdk:"status"`
+	Cluster  types.String   `tfsdk:"cluster_id"`
+	Name     types.String   `tfsdk:"name"`
+	Plan     types.String   `tfsdk:"plan"`
+	Count    types.Int64    `tfsdk:"node_count"`
+	Status   types.String   `tfsdk:"status"`
+	Timeouts timeouts.Value `tfsdk:"timeouts"`
 }
 
 func (r *kubernetesPoolResource) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_kubernetes_pool"
 }
 func (r *kubernetesPoolResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
-	resp.Schema = schema.Schema{Attributes: map[string]schema.Attribute{"cluster_id": immutableKubeString(), "name": immutableKubeString(), "plan": immutableKubeString(), "node_count": kubeCount(), "status": schema.StringAttribute{Computed: true}}}
+	resp.Schema = schema.Schema{Attributes: map[string]schema.Attribute{"cluster_id": immutableKubeString(), "name": immutableKubeString(), "plan": immutableKubeString(), "node_count": kubeCount(), "status": schema.StringAttribute{Computed: true}}, Blocks: timeoutBlocks(ctx, timeouts.Opts{Create: true, Update: true, Delete: true})}
 }
 func (m *kubePoolModel) refresh(p *client.KubernetesPool) {
 	m.Plan = types.StringValue(p.Plan)
@@ -41,6 +44,8 @@ func (r *kubernetesPoolResource) Create(ctx context.Context, req resource.Create
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	ctx, cancel := withTimeout(ctx, m.Timeouts.Create, 45*time.Minute, &resp.Diagnostics)
+	defer cancel()
 	if e := r.client.ChangeKubernetesPool(ctx, m.Cluster.ValueString(), "create", m.payload()); e != nil {
 		resp.Diagnostics.AddError("Add pool", e.Error())
 		return
@@ -79,11 +84,19 @@ func (r *kubernetesPoolResource) Read(ctx context.Context, req resource.ReadRequ
 	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
 }
 func (r *kubernetesPoolResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var m kubePoolModel
+	var old, m kubePoolModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &old)...)
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &m)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	if m.Count.Equal(old.Count) {
+		m.Status = old.Status
+		resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
+		return
+	}
+	ctx, cancel := withTimeout(ctx, m.Timeouts.Update, 45*time.Minute, &resp.Diagnostics)
+	defer cancel()
 	if e := r.client.ChangeKubernetesPool(ctx, m.Cluster.ValueString(), "scale", m.payload()); e != nil {
 		resp.Diagnostics.AddError("Scale pool", e.Error())
 		return
@@ -102,6 +115,8 @@ func (r *kubernetesPoolResource) Delete(ctx context.Context, req resource.Delete
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	ctx, cancel := withTimeout(ctx, m.Timeouts.Delete, 45*time.Minute, &resp.Diagnostics)
+	defer cancel()
 	q, e := r.client.GetKubernetes(ctx, m.Cluster.ValueString())
 	if client.IsNotFound(e) {
 		return

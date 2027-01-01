@@ -10,3 +10,14 @@ resource "danubedata_floating_ip_assignment" "web" {
 ```
 
 Use one assignment per floating IP. Import a pre-existing secondary assignment with `tofu import danubedata_floating_ip_assignment.web FLOATING_IP_UUID/VPS_UUID` or the equivalent Terraform command. Destroying an assignment removes its route. The address stays reserved and billable until released.
+
+## Timeouts
+
+A `timeouts` block sets how long assigning and unassigning may take (default `15m`):
+
+```hcl
+timeouts {
+  create = "15m"
+  delete = "15m"
+}
+```

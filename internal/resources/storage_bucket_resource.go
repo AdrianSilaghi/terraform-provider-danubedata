@@ -640,6 +640,10 @@ func (r *StorageBucketResource) Delete(ctx context.Context, req resource.DeleteR
 	}
 }
 
+func (r *StorageBucketResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	refuseProtectedRemoval(ctx, req, resp)
+}
+
 func (r *StorageBucketResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
 }

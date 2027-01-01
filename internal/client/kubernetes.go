@@ -104,7 +104,7 @@ func (c *Client) DeleteKubernetes(ctx context.Context, id string) error {
 
 // An empty name waits for cluster deletion. Zero count waits for pool deletion.
 func (c *Client) WaitKubernetes(ctx context.Context, id, name string, count int64) (*KubernetesCluster, error) {
-	ctx, cancel := context.WithTimeout(ctx, 45*time.Minute)
+	ctx, cancel := waitContext(ctx, 45*time.Minute)
 	defer cancel()
 	for {
 		q, e := c.GetKubernetes(ctx, id)
@@ -132,7 +132,7 @@ func (c *Client) WaitKubernetes(ctx context.Context, id, name string, count int6
 		select {
 		case <-ctx.Done():
 			return nil, ctx.Err()
-		case <-time.After(5 * time.Second):
+		case <-time.After(pollInterval):
 		}
 	}
 }

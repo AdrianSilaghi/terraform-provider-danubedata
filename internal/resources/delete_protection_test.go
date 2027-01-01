@@ -74,16 +74,24 @@ func protectedAPI(t *testing.T, base, envelope, status string, exposesProtection
 	return server, row, &writes
 }
 
-var protectedKinds = []struct{ typ, base, envelope, status, body string }{
+// replacing is body with one change that forces a new resource.
+var protectedKinds = []struct{ typ, base, envelope, status, body, replacing string }{
 	{"vps", "/vps", "instance", "running", `image="ubuntu-24.04"
 datacenter="fsn1"
 cpu_platform="amd"
 auth_method="password"
+password="a-long-password"`, `image="ubuntu-24.04"
+datacenter="fsn1"
+cpu_platform="intel"
+auth_method="password"
 password="a-long-password"`},
 	{"database", "/database", "instance", "running", `engine="mysql"
 datacenter="fsn1"
+resource_profile="nano_shared"`, `engine="postgresql"
+datacenter="fsn1"
 resource_profile="nano_shared"`},
-	{"storage_bucket", "/storage/buckets", "bucket", "active", `region="fsn1"`},
+	{"storage_bucket", "/storage/buckets", "bucket", "active", `region="fsn1"`, `region="fsn1"
+object_lock_enabled=true`},
 }
 
 func protectedConfig(url, typ, body, protection string) string {
@@ -104,8 +112,14 @@ func TestUnitDeleteProtectionLifecycle(t *testing.T) {
 				{Config: config("delete_protection=true"), Check: resource.TestCheckResourceAttr(address, "delete_protection", "true")},
 				// A protected resource is not destroyed, and a running VPS is not stopped on the way.
 				{Config: config("delete_protection=true"), Destroy: true, ExpectError: regexp.MustCompile(`Delete\s+protection\s+is\s+on`)},
+				// A change that would replace it is refused the same way.
+				{Config: protectedConfig(server.URL, kind.typ, kind.replacing, "delete_protection=true"), ExpectError: regexp.MustCompile(`Delete\s+protection\s+is\s+on`)},
 				// Leaving the argument out keeps what the server has.
-				{Config: config(""), Check: resource.TestCheckResourceAttr(address, "delete_protection", "true")},
+				{PreConfig: func() {
+					if slices.ContainsFunc(*writes, func(s string) bool { return strings.HasPrefix(s, "DELETE ") }) {
+						t.Errorf("a refused plan still sent a delete: %v", *writes)
+					}
+				}, Config: config(""), Check: resource.TestCheckResourceAttr(address, "delete_protection", "true")},
 				{Config: config("delete_protection=false"), Check: resource.TestCheckResourceAttr(address, "delete_protection", "false")},
 				// Turned on in the console: an unmanaged value follows it without a write.
 				{PreConfig: func() {
@@ -130,7 +144,7 @@ func TestUnitDeleteProtectionUnsupportedByAPI(t *testing.T) {
 		t.Run(kind.typ, func(t *testing.T) {
 			server, _, _ := protectedAPI(t, kind.base, kind.envelope, kind.status, false)
 			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: acctest.ProtoV6ProviderFactories, Steps: []resource.TestStep{
-				{Config: protectedConfig(server.URL, kind.typ, kind.body, "delete_protection=true"), ExpectError: regexp.MustCompile(`Delete\s+protection\s+is\s+not\s+on`)},
+				{Config: protectedConfig(server.URL, kind.typ, kind.body, "delete_protection=true"), ExpectError: regexp.MustCompile(`(?s)Delete\s+protection\s+is\s+not\s+on.*terraform\s+untaint`)},
 			}})
 		})
 	}

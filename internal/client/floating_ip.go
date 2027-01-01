@@ -73,7 +73,7 @@ func (c *Client) AssignFloatingIP(ctx context.Context, f *FloatingIP, target str
 func (f *FloatingIP) AssignedTo(target string) bool { return f.Desired != nil && *f.Desired == target }
 func (f *FloatingIP) AppliedTo(target string) bool  { return f.Applied != nil && *f.Applied == target }
 func (c *Client) WaitFloatingIP(ctx context.Context, f *FloatingIP, target string, release bool) error {
-	ctx, cancel := context.WithTimeout(ctx, 15*time.Minute)
+	ctx, cancel := waitContext(ctx, 15*time.Minute)
 	defer cancel()
 	for {
 		cur, err := c.GetFloatingIP(ctx, f.ID)
@@ -103,7 +103,7 @@ func (c *Client) WaitFloatingIP(ctx context.Context, f *FloatingIP, target strin
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-time.After(5 * time.Second):
+		case <-time.After(pollInterval):
 		}
 	}
 }

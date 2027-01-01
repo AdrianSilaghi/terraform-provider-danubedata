@@ -32,7 +32,7 @@ func requireDeleteProtection(wanted bool, api *bool, state *types.Bool, id strin
 		return nil
 	}
 	*state = types.BoolNull()
-	return fmt.Errorf("%s was created, but delete protection is not on: this API does not support delete_protection", id)
+	return fmt.Errorf("%s was created, but delete protection is not on: this API does not support delete_protection. Run `terraform untaint` on it before applying again, or the next apply destroys it and creates it anew", id)
 }
 
 // changeDeleteProtection calls set when the plan holds a known value that differs from state.

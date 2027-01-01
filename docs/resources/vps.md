@@ -126,9 +126,8 @@ particular teams, are rejected at apply time.
 * `network_stack` - Network stack. One of `ipv4_only`, `ipv6_only`,
   `dual_stack`. Defaults to `dual_stack`. Changing a value you configured
   forces a new resource.
-* `delete_protection` - While `true`, DanubeData refuses to delete the VPS, reinstall it or restore a snapshot over it. Leaving the argument out keeps the current setting, including one made in the console. Terraform cannot destroy or replace a protected VPS: set `delete_protection = false`, apply, then make the destructive change. A change that replaces the resource fails if both are in the same apply. Changing it does not require a stopped VPS.
+* `delete_protection` - While `true`, DanubeData refuses to delete the VPS, reinstall it or restore a snapshot over it. Leaving the argument out keeps the current setting, including one made in the console. Terraform cannot destroy or replace a protected VPS: set `delete_protection = false`, apply, then make the destructive change. A change that replaces the resource fails if both are in the same apply. The plan itself fails, so resources that depend on a protected one are left alone; Terraform does not ask the provider about a tainted or `-replace` replacement, where dependents are still removed before the API refuses. If an apply reports that delete protection is not on, run `terraform untaint` on the resource before applying again. Changing it does not require a stopped VPS.
 * `auto_start` - Restart automatically after a VPS configuration change.
-* `backup_enabled` - Enable the VPS backup setting.
 * `monitoring_enabled` - Enable the VPS monitoring setting.
 * `automated_snapshots_enabled` - Enable the automated VPS snapshot schedule.
 

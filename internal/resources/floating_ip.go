@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"github.com/AdrianSilaghi/terraform-provider-danubedata/internal/client"
+	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -14,16 +15,18 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"strings"
+	"time"
 )
 
 type floatingIPResource struct{ client *client.Client }
 type floatingIPModel struct {
-	ID      types.String `tfsdk:"id"`
-	Name    types.String `tfsdk:"name"`
-	DC      types.String `tfsdk:"datacenter"`
-	Version types.Int64  `tfsdk:"ip_version"`
-	Labels  types.Map    `tfsdk:"labels"`
-	Address types.String `tfsdk:"ip_address"`
+	ID       types.String   `tfsdk:"id"`
+	Name     types.String   `tfsdk:"name"`
+	DC       types.String   `tfsdk:"datacenter"`
+	Version  types.Int64    `tfsdk:"ip_version"`
+	Labels   types.Map      `tfsdk:"labels"`
+	Address  types.String   `tfsdk:"ip_address"`
+	Timeouts timeouts.Value `tfsdk:"timeouts"`
 }
 
 func NewFloatingIPResource() resource.Resource { return &floatingIPResource{} }
@@ -46,7 +49,7 @@ func (r *floatingIPResource) Schema(ctx context.Context, req resource.SchemaRequ
 		"ip_version": schema.Int64Attribute{Required: true, Validators: []validator.Int64{int64validator.OneOf(4, 6)}, PlanModifiers: []planmodifier.Int64{int64planmodifier.RequiresReplace()}},
 		"labels":     schema.MapAttribute{ElementType: types.StringType, Optional: true},
 		"ip_address": schema.StringAttribute{Computed: true},
-	}}
+	}, Blocks: timeoutBlocks(ctx, timeouts.Opts{Delete: true})}
 }
 func (m *floatingIPModel) read(ctx context.Context, f *client.FloatingIP) {
 	m.ID = types.StringValue(f.ID)
@@ -126,6 +129,8 @@ func (r *floatingIPResource) Delete(ctx context.Context, req resource.DeleteRequ
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	ctx, cancel := withTimeout(ctx, m.Timeouts.Delete, 15*time.Minute, &resp.Diagnostics)
+	defer cancel()
 	f, err := r.client.GetFloatingIP(ctx, m.ID.ValueString())
 	if client.IsNotFound(err) {
 		return
@@ -150,8 +155,9 @@ func (r *floatingIPResource) ImportState(ctx context.Context, req resource.Impor
 
 type floatingIPAssignment struct{ floatingIPResource }
 type assignmentModel struct {
-	IP  types.String `tfsdk:"floating_ip_id"`
-	VPS types.String `tfsdk:"vps_id"`
+	IP       types.String   `tfsdk:"floating_ip_id"`
+	VPS      types.String   `tfsdk:"vps_id"`
+	Timeouts timeouts.Value `tfsdk:"timeouts"`
 }
 
 func NewFloatingIPAssignmentResource() resource.Resource { return &floatingIPAssignment{} }
@@ -160,7 +166,7 @@ func (r *floatingIPAssignment) Metadata(ctx context.Context, req resource.Metada
 }
 func (r *floatingIPAssignment) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	attr := schema.StringAttribute{Required: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}}
-	resp.Schema = schema.Schema{Description: "Routes one secondary floating IP to a VPS. Guest network configuration is managed separately.", Attributes: map[string]schema.Attribute{"floating_ip_id": attr, "vps_id": attr}}
+	resp.Schema = schema.Schema{Description: "Routes one secondary floating IP to a VPS. Guest network configuration is managed separately.", Attributes: map[string]schema.Attribute{"floating_ip_id": attr, "vps_id": attr}, Blocks: timeoutBlocks(ctx, timeouts.Opts{Create: true, Delete: true})}
 }
 func (r *floatingIPAssignment) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var m assignmentModel
@@ -168,6 +174,8 @@ func (r *floatingIPAssignment) Create(ctx context.Context, req resource.CreateRe
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	ctx, cancel := withTimeout(ctx, m.Timeouts.Create, 15*time.Minute, &resp.Diagnostics)
+	defer cancel()
 	target := m.VPS.ValueString()
 	f, err := r.client.GetFloatingIP(ctx, m.IP.ValueString())
 	if err == nil {
@@ -211,7 +219,8 @@ func (r *floatingIPAssignment) Read(ctx context.Context, req resource.ReadReques
 	}
 }
 func (r *floatingIPAssignment) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	resp.Diagnostics.AddError("Unexpected assignment update", "Changes to either endpoint require replacement.")
+	// Either endpoint replaces the assignment, so only the timeouts block gets here.
+	resp.State.Raw = req.Plan.Raw
 }
 func (r *floatingIPAssignment) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
 	var m assignmentModel
@@ -219,6 +228,8 @@ func (r *floatingIPAssignment) Delete(ctx context.Context, req resource.DeleteRe
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	ctx, cancel := withTimeout(ctx, m.Timeouts.Delete, 15*time.Minute, &resp.Diagnostics)
+	defer cancel()
 	f, err := r.client.GetFloatingIP(ctx, m.IP.ValueString())
 	if client.IsNotFound(err) {
 		return

@@ -42,7 +42,7 @@ func TestDataDeleteReviewRetainsStateUntilDeletionConfirmed(t *testing.T) {
 		{"already gone", []reply{remove(http.StatusNotFound)}, false, false},
 		{"delete confirmed", []reply{remove(http.StatusOK), get(http.StatusNotFound, "")}, false, false},
 		{"delete wait canceled", []reply{remove(http.StatusOK), get(http.StatusOK, "stopped")}, true, true},
-		{"delete status read failed", []reply{remove(http.StatusOK), get(http.StatusInternalServerError, "")}, true, false},
+		{"delete status read failed", []reply{remove(http.StatusOK), get(http.StatusForbidden, "")}, true, false},
 		{"pending becomes error", []reply{precondition("pending"), get(http.StatusOK, "error"), get(http.StatusOK, "error"), remove(http.StatusOK), get(http.StatusNotFound, "")}, false, false},
 		{"pending disappears", []reply{precondition("pending"), get(http.StatusNotFound, ""), get(http.StatusNotFound, "")}, false, false},
 		{"pending remains pending", []reply{precondition("pending"), get(http.StatusOK, "pending")}, true, true},

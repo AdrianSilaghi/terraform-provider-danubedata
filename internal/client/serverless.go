@@ -5,7 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -162,13 +164,40 @@ type listServerlessResponse struct {
 	Pagination Pagination            `json:"pagination"`
 }
 
-// Redact response bodies on container operations. They may include environment values.
-func serverlessRequestError(ctx context.Context, err error) error {
+// Redact response bodies on container operations. They may include environment values. A validation
+// answer keeps what to fix, minus the entries about environment variables and any value that was sent.
+func serverlessRequestError(ctx context.Context, err error, sent ...string) error {
 	if err == nil {
 		return nil
 	}
 	if api, ok := err.(*APIError); ok {
-		return &APIError{StatusCode: api.StatusCode, Message: "serverless container request failed"}
+		safe := &APIError{StatusCode: api.StatusCode, Message: "serverless container request failed"}
+		if api.StatusCode != http.StatusUnprocessableEntity {
+			return safe
+		}
+		var pairs []string
+		for _, value := range sent {
+			if len(value) >= 4 {
+				pairs = append(pairs, value, "[redacted]")
+			}
+		}
+		scrub := strings.NewReplacer(pairs...)
+		if len(api.Errors) == 0 {
+			safe.Message = scrub.Replace(api.Message)
+		}
+		for field, messages := range api.Errors {
+			if strings.Contains(field, "environment_variables") {
+				safe.Message = "environment variables were rejected"
+				continue
+			}
+			if safe.Errors == nil {
+				safe.Errors = map[string][]string{}
+			}
+			for _, message := range messages {
+				safe.Errors[field] = append(safe.Errors[field], scrub.Replace(message))
+			}
+		}
+		return safe
 	}
 	if ctx.Err() != nil {
 		return ctx.Err()
@@ -176,11 +205,25 @@ func serverlessRequestError(ctx context.Context, err error) error {
 	return fmt.Errorf("invalid response or transport failure for serverless container")
 }
 
+func secretValues(plain map[string]string, secret map[string]*string) []string {
+	var values []string
+	for _, v := range plain {
+		values = append(values, v)
+	}
+	for _, v := range secret {
+		if v != nil {
+			values = append(values, *v)
+		}
+	}
+	return values
+}
+
 // CreateServerless creates a new serverless container
 func (c *Client) CreateServerless(ctx context.Context, req CreateServerlessRequest) (*ServerlessContainer, error) {
 	var resp createServerlessResponse
 	if err := c.doRequest(ctx, "POST", "/serverless", req, &resp); err != nil {
-		return nil, serverlessRequestError(ctx, err)
+		sent := secretValues(req.EnvironmentVariables, req.SecretEnvironmentVariables)
+		return nil, serverlessRequestError(ctx, err, append(sent, req.GitCredentials)...)
 	}
 	if !managedResourceID.MatchString(resp.Container.ID) {
 		return nil, fmt.Errorf("invalid created serverless container identity")
@@ -233,7 +276,11 @@ func (c *Client) UpdateServerless(ctx context.Context, id string, req UpdateServ
 	}
 	var resp showServerlessResponse
 	if err := c.doRequest(ctx, "PUT", fmt.Sprintf("/serverless/%s", id), req, &resp); err != nil {
-		return nil, serverlessRequestError(ctx, err)
+		var plain map[string]string
+		if req.EnvironmentVariables != nil {
+			plain = *req.EnvironmentVariables
+		}
+		return nil, serverlessRequestError(ctx, err, secretValues(plain, req.SecretEnvironmentVariables)...)
 	}
 	if resp.Container.ID != id {
 		return nil, fmt.Errorf("unexpected serverless container identity")

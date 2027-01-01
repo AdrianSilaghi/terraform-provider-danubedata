@@ -10,4 +10,16 @@ resource "danubedata_vps_volume" "data" {
 }
 ```
 
-Increase `size_gb` to expand a volume. The API supports expansion only. Import an existing volume with `tofu import danubedata_vps_volume.data VPS_UUID/VOLUME_UUID` or the equivalent Terraform command.
+`size_gb` is at least 10. Increase it to expand a volume; the API supports expansion only, and a failed resize fails the apply with the reason. Import an existing volume with `tofu import danubedata_vps_volume.data VPS_UUID/VOLUME_UUID` or the equivalent Terraform command.
+
+## Timeouts
+
+A `timeouts` block sets how long create, update and delete may take (default `30m`):
+
+```hcl
+timeouts {
+  create = "30m"
+  update = "30m"
+  delete = "30m"
+}
+```

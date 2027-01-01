@@ -36,7 +36,6 @@ type VpsResource struct {
 
 type VpsResourceModel struct {
 	AutoStart                 types.Bool     `tfsdk:"auto_start"`
-	BackupEnabled             types.Bool     `tfsdk:"backup_enabled"`
 	MonitoringEnabled         types.Bool     `tfsdk:"monitoring_enabled"`
 	AutomatedSnapshotsEnabled types.Bool     `tfsdk:"automated_snapshots_enabled"`
 	ID                        types.String   `tfsdk:"id"`
@@ -219,7 +218,6 @@ func (r *VpsResource) Schema(ctx context.Context, req resource.SchemaRequest, re
 				},
 			},
 			"auto_start":                  schema.BoolAttribute{Optional: true, Computed: true, Description: "Restart automatically after a VPS configuration change. Updates require a stopped VPS."},
-			"backup_enabled":              schema.BoolAttribute{Optional: true, Computed: true, Description: "Enable the VPS backup setting. Updates require a stopped VPS."},
 			"monitoring_enabled":          schema.BoolAttribute{Optional: true, Computed: true, Description: "Enable the VPS monitoring setting. Updates require a stopped VPS."},
 			"automated_snapshots_enabled": schema.BoolAttribute{Optional: true, Computed: true, Description: "Enable the automated VPS snapshot schedule. Updates require a stopped VPS."},
 			"marketplace_app_id": schema.Int64Attribute{
@@ -505,9 +503,6 @@ func (r *VpsResource) Update(ctx context.Context, req resource.UpdateRequest, re
 	if !data.AutoStart.Equal(state.AutoStart) {
 		switches.AutoStart = knownVpsSwitch(data.AutoStart)
 	}
-	if !data.BackupEnabled.Equal(state.BackupEnabled) {
-		switches.BackupEnabled = knownVpsSwitch(data.BackupEnabled)
-	}
 	if !data.MonitoringEnabled.Equal(state.MonitoringEnabled) {
 		switches.MonitoringEnabled = knownVpsSwitch(data.MonitoringEnabled)
 	}
@@ -620,6 +615,10 @@ func (r *VpsResource) Delete(ctx context.Context, req resource.DeleteRequest, re
 	}
 }
 
+func (r *VpsResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	refuseProtectedRemoval(ctx, req, resp)
+}
+
 func (r *VpsResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
 }
@@ -654,14 +653,10 @@ func (r *VpsResource) mapVpsToState(vps *client.VpsInstance, data *VpsResourceMo
 	mapDeleteProtection(vps.DeleteProtection, &data.DeleteProtection)
 	if vps.Configuration != nil {
 		data.AutoStart = types.BoolPointerValue(vps.Configuration.AutoStart)
-		data.BackupEnabled = types.BoolPointerValue(vps.Configuration.BackupEnabled)
 		data.MonitoringEnabled = types.BoolPointerValue(vps.Configuration.MonitoringEnabled)
 	} else {
 		if data.AutoStart.IsUnknown() {
 			data.AutoStart = types.BoolNull()
-		}
-		if data.BackupEnabled.IsUnknown() {
-			data.BackupEnabled = types.BoolNull()
 		}
 		if data.MonitoringEnabled.IsUnknown() {
 			data.MonitoringEnabled = types.BoolNull()
@@ -784,7 +779,6 @@ func knownVpsSwitch(v types.Bool) *bool {
 func (m VpsResourceModel) switches() *client.VpsConfiguration {
 	cfg := client.VpsConfiguration{
 		AutoStart:         knownVpsSwitch(m.AutoStart),
-		BackupEnabled:     knownVpsSwitch(m.BackupEnabled),
 		MonitoringEnabled: knownVpsSwitch(m.MonitoringEnabled),
 	}
 	if cfg == (client.VpsConfiguration{}) {

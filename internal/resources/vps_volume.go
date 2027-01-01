@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"github.com/AdrianSilaghi/terraform-provider-danubedata/internal/client"
+	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
@@ -20,10 +22,11 @@ import (
 
 type vpsVolumeResource struct{ client *client.Client }
 type vpsVolumeModel struct {
-	ID     types.String `tfsdk:"id"`
-	Parent types.String `tfsdk:"vps_id"`
-	Name   types.String `tfsdk:"name"`
-	Size   types.Int64  `tfsdk:"size_gb"`
+	ID       types.String   `tfsdk:"id"`
+	Parent   types.String   `tfsdk:"vps_id"`
+	Name     types.String   `tfsdk:"name"`
+	Size     types.Int64    `tfsdk:"size_gb"`
+	Timeouts timeouts.Value `tfsdk:"timeouts"`
 }
 
 func NewVpsVolumeResource() resource.Resource { return &vpsVolumeResource{} }
@@ -44,8 +47,8 @@ func (r *vpsVolumeResource) Schema(ctx context.Context, req resource.SchemaReque
 		"id":      schema.StringAttribute{Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 		"vps_id":  schema.StringAttribute{Required: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
 		"name":    schema.StringAttribute{Required: true, Validators: []validator.String{stringvalidator.LengthBetween(2, 30), stringvalidator.RegexMatches(regexp.MustCompile("^[a-z0-9][-a-z0-9]*[a-z0-9]$"), "use lowercase letters, numbers and internal hyphens")}, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
-		"size_gb": schema.Int64Attribute{Required: true, Description: "Volume size in GB. Existing volumes can only grow.", Validators: []validator.Int64{int64validator.AtLeast(1)}},
-	}}
+		"size_gb": schema.Int64Attribute{Required: true, Description: "Volume size in GB. Existing volumes can only grow.", Validators: []validator.Int64{int64validator.AtLeast(10)}},
+	}, Blocks: timeoutBlocks(ctx, timeouts.Opts{Create: true, Update: true, Delete: true})}
 }
 func (m *vpsVolumeModel) read(v *client.VpsVolume) {
 	m.ID = types.StringValue(v.ID)
@@ -59,6 +62,8 @@ func (r *vpsVolumeResource) Create(ctx context.Context, req resource.CreateReque
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	ctx, cancel := withTimeout(ctx, m.Timeouts.Create, 30*time.Minute, &resp.Diagnostics)
+	defer cancel()
 	target := m.Size.ValueInt64()
 	v, err := r.client.CreateVpsVolume(ctx, m.Parent.ValueString(), m.Name.ValueString(), target)
 	if err != nil {
@@ -105,6 +110,8 @@ func (r *vpsVolumeResource) Update(ctx context.Context, req resource.UpdateReque
 		resp.Diagnostics.AddAttributeError(path.Root("size_gb"), "Cannot shrink VPS volume", "Choose a size at least as large as the existing volume.")
 		return
 	}
+	ctx, cancel := withTimeout(ctx, plan.Timeouts.Update, 30*time.Minute, &resp.Diagnostics)
+	defer cancel()
 	v, err := r.client.ReadVpsVolume(ctx, old.Parent.ValueString(), old.ID.ValueString())
 	if err == nil && v.Status == "attached" && v.Size < size {
 		v, err = r.client.ResizeVpsVolume(ctx, v.VpsID, v.ID, size)
@@ -129,6 +136,8 @@ func (r *vpsVolumeResource) Delete(ctx context.Context, req resource.DeleteReque
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	ctx, cancel := withTimeout(ctx, m.Timeouts.Delete, 30*time.Minute, &resp.Diagnostics)
+	defer cancel()
 	parent, id := m.Parent.ValueString(), m.ID.ValueString()
 	v, err := r.client.ReadVpsVolume(ctx, parent, id)
 	if err == nil && v.Status != "detaching" {

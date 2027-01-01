@@ -2,6 +2,8 @@ package resources
 
 import (
 	"context"
+	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -25,7 +27,7 @@ func TestServerlessChildrenPropagateServiceFailures(t *testing.T) {
 		{"volume", NewServerlessVolumeResource(), &serverlessVolumeModel{ID: id, ContainerID: p, SizeGB: types.Int64Value(2), MountPath: types.StringValue("/data")}},
 		{"backup", NewServerlessVolumeBackupResource(), &serverlessVolumeBackupModel{ID: id, ContainerID: p}},
 		{"schedule", NewServerlessScheduleResource(), &serverlessScheduleModel{ID: id, ContainerID: p, Command: types.ListNull(types.StringType)}},
-		{"registry", NewKafkaSchemaRegistryResource(), &kafkaSchemaRegistryModel{ID: p, QueueID: p}},
+		{"registry", NewKafkaSchemaRegistryResource(), &kafkaSchemaRegistryModel{ID: p, QueueID: p, Timeouts: timeouts.Value{Object: types.ObjectNull(map[string]attr.Type{"create": types.StringType})}}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			code := 403

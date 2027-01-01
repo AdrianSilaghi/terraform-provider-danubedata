@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/AdrianSilaghi/terraform-provider-danubedata/internal/client"
+	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -17,20 +18,22 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"reflect"
 	"regexp"
+	"time"
 )
 
 type QueueResource struct{ client *client.Client }
 type queueModel struct {
-	ID            types.String `tfsdk:"id"`
-	Name          types.String `tfsdk:"name"`
-	Broker        types.String `tfsdk:"broker"`
-	Version       types.String `tfsdk:"version"`
-	Brokers       types.Int64  `tfsdk:"broker_count"`
-	Profile       types.String `tfsdk:"resource_profile"`
-	Datacenter    types.String `tfsdk:"datacenter"`
-	Status        types.String `tfsdk:"status"`
-	Configuration types.String `tfsdk:"configuration_json"`
-	Snapshots     types.Bool   `tfsdk:"automated_snapshots_enabled"`
+	ID            types.String   `tfsdk:"id"`
+	Name          types.String   `tfsdk:"name"`
+	Broker        types.String   `tfsdk:"broker"`
+	Version       types.String   `tfsdk:"version"`
+	Brokers       types.Int64    `tfsdk:"broker_count"`
+	Profile       types.String   `tfsdk:"resource_profile"`
+	Datacenter    types.String   `tfsdk:"datacenter"`
+	Status        types.String   `tfsdk:"status"`
+	Configuration types.String   `tfsdk:"configuration_json"`
+	Snapshots     types.Bool     `tfsdk:"automated_snapshots_enabled"`
+	Timeouts      timeouts.Value `tfsdk:"timeouts"`
 }
 
 func NewQueueResource() resource.Resource { return &QueueResource{} }
@@ -54,13 +57,13 @@ func (r *QueueResource) Schema(ctx context.Context, req resource.SchemaRequest, 
 		"name":                        schema.StringAttribute{Required: true, PlanModifiers: replace, Validators: []validator.String{stringvalidator.LengthBetween(2, 40), stringvalidator.RegexMatches(regexp.MustCompile("^[a-z0-9][-a-z0-9]*[a-z0-9]$"), "Use lowercase letters, digits and interior hyphens.")}},
 		"broker":                      schema.StringAttribute{Required: true, Validators: []validator.String{stringvalidator.OneOf("kafka", "rabbitmq")}, PlanModifiers: replace},
 		"resource_profile":            schema.StringAttribute{Required: true},
-		"version":                     schema.StringAttribute{Optional: true, Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIfConfigured()}},
+		"version":                     schema.StringAttribute{Optional: true, Computed: true, Description: "Version to create the instance with. Update it in the console; Terraform does not change it.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 		"datacenter":                  schema.StringAttribute{Optional: true, Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIfConfigured()}},
 		"status":                      schema.StringAttribute{Computed: true},
 		"broker_count":                schema.Int64Attribute{Optional: true, Computed: true, Description: "Kafka brokers: 1 (default) or 3. Changing it replaces the cluster. Three brokers are in early access.", Validators: []validator.Int64{int64validator.OneOf(1, 3)}, PlanModifiers: []planmodifier.Int64{int64planmodifier.UseStateForUnknown(), int64planmodifier.RequiresReplaceIfConfigured()}},
 		"configuration_json":          schema.StringAttribute{Optional: true, Description: "RabbitMQ settings encoded as a JSON object. Removing configured settings resets overrides."},
 		"automated_snapshots_enabled": schema.BoolAttribute{Optional: true, Computed: true, Description: "Automated daily snapshots. A three-broker Kafka cluster has none."},
-	}}
+	}, Blocks: timeoutBlocks(ctx, timeouts.Opts{Create: true, Update: true, Delete: true})}
 }
 func (r *QueueResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
 	var m queueModel
@@ -88,7 +91,10 @@ func (m *queueModel) refresh(q *client.Queue) {
 	m.ID = types.StringValue(q.ID)
 	m.Name = types.StringValue(q.Name)
 	m.Broker = types.StringValue(q.Broker)
-	m.Version = types.StringValue(q.Version)
+	// The version the instance was created with: updates happen outside Terraform.
+	if m.Version.IsNull() || m.Version.IsUnknown() {
+		m.Version = types.StringValue(q.Version)
+	}
 	m.Brokers = types.Int64Null()
 	if q.Brokers > 0 {
 		m.Brokers = types.Int64Value(q.Brokers)
@@ -110,12 +116,23 @@ func (m *queueModel) refresh(q *client.Queue) {
 		}
 	}
 }
+func (r *QueueResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	versionSetAtCreate(ctx, req, resp, func(ctx context.Context, id string) (string, error) {
+		q, err := r.client.GetQueue(ctx, id)
+		if err != nil {
+			return "", err
+		}
+		return q.Version, nil
+	})
+}
 func (r *QueueResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var m queueModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &m)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	ctx, cancel := withTimeout(ctx, m.Timeouts.Create, 30*time.Minute, &resp.Diagnostics)
+	defer cancel()
 	settings, snap := m.Configuration, m.Snapshots
 	q, e := r.client.CreateQueue(ctx, client.QueueCreate{Name: m.Name.ValueString(), Broker: m.Broker.ValueString(), Profile: m.Profile.ValueString(), Version: m.Version.ValueString(), Datacenter: m.Datacenter.ValueString(), Brokers: m.Brokers.ValueInt64()})
 	if e != nil {
@@ -185,7 +202,15 @@ func (r *QueueResource) Update(ctx context.Context, req resource.UpdateRequest, 
 	if !m.Snapshots.IsUnknown() && !m.Snapshots.IsNull() && !m.Snapshots.Equal(old.Snapshots) {
 		patch.Snapshots = m.Snapshots.ValueBoolPointer()
 	}
-	q, e := r.client.UpdateQueue(ctx, old.ID.ValueString(), patch)
+	ctx, cancel := withTimeout(ctx, m.Timeouts.Update, 30*time.Minute, &resp.Diagnostics)
+	defer cancel()
+	var q *client.Queue
+	var e error
+	if patch.Profile == "" && patch.Configuration == nil && patch.Snapshots == nil {
+		q, e = r.client.GetQueue(ctx, old.ID.ValueString())
+	} else {
+		q, e = r.client.UpdateQueue(ctx, old.ID.ValueString(), patch)
+	}
 	if e != nil {
 		resp.Diagnostics.AddError("Update queue", e.Error())
 		return
@@ -206,6 +231,8 @@ func (r *QueueResource) Delete(ctx context.Context, req resource.DeleteRequest, 
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	ctx, cancel := withTimeout(ctx, m.Timeouts.Delete, 30*time.Minute, &resp.Diagnostics)
+	defer cancel()
 	if e := r.client.DeleteQueue(ctx, m.ID.ValueString()); e != nil {
 		resp.Diagnostics.AddError("Delete queue", e.Error())
 	}

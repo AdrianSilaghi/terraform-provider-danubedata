@@ -76,7 +76,7 @@ func (c *Client) DeleteManagedApp(ctx context.Context, id string) error {
 	return e
 }
 func (c *Client) WaitManagedApp(ctx context.Context, id string, deleted bool) (*ManagedApp, error) {
-	ctx, cancel := context.WithTimeout(ctx, 45*time.Minute)
+	ctx, cancel := waitContext(ctx, 45*time.Minute)
 	defer cancel()
 	for {
 		q, e := c.GetManagedApp(ctx, id)
@@ -99,7 +99,7 @@ func (c *Client) WaitManagedApp(ctx context.Context, id string, deleted bool) (*
 		select {
 		case <-ctx.Done():
 			return nil, ctx.Err()
-		case <-time.After(5 * time.Second):
+		case <-time.After(pollInterval):
 		}
 	}
 }

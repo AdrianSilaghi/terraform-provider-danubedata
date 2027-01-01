@@ -17,3 +17,13 @@ tofu import danubedata_kafka_schema_registry.registry 49d0a812-97d6-4bf1-ad7c-e7
 ```
 
 Terraform accepts the same arguments with `terraform import`.
+
+## Timeouts
+
+A `timeouts` block sets how long enablement may take (default `15m`):
+
+```hcl
+timeouts {
+  create = "15m"
+}
+```

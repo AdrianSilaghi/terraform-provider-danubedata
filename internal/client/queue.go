@@ -82,7 +82,7 @@ func (c *Client) UpdateQueue(ctx context.Context, id string, req QueueUpdate) (*
 	return r.Instance, nil
 }
 func (c *Client) WaitQueue(ctx context.Context, id, target string) (*Queue, error) {
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Minute)
+	ctx, cancel := waitContext(ctx, 30*time.Minute)
 	defer cancel()
 	for {
 		r, err := c.queueRequest(ctx, "GET", id, nil)
@@ -105,7 +105,7 @@ func (c *Client) WaitQueue(ctx context.Context, id, target string) (*Queue, erro
 		select {
 		case <-ctx.Done():
 			return nil, ctx.Err()
-		case <-time.After(5 * time.Second):
+		case <-time.After(pollInterval):
 		}
 	}
 }

@@ -12,3 +12,13 @@ resource "danubedata_floating_ip" "web" {
 ```
 
 The provider exports `id` and `ip_address`. Unassign the address and wait for network cleanup before releasing it. Primary addresses are subject to the VPS primary-address lifecycle. Import a reservation by its floating IP UUID.
+
+## Timeouts
+
+A `timeouts` block sets how long a release may take (default `15m`):
+
+```hcl
+timeouts {
+  delete = "15m"
+}
+```

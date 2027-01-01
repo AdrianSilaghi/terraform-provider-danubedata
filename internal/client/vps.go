@@ -9,7 +9,6 @@ import (
 
 type VpsConfiguration struct {
 	AutoStart         *bool `json:"auto_start,omitempty"`
-	BackupEnabled     *bool `json:"backup_enabled,omitempty"`
 	MonitoringEnabled *bool `json:"monitoring_enabled,omitempty"`
 }
 

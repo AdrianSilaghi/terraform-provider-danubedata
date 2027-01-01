@@ -3,6 +3,8 @@ package resources
 import (
 	"context"
 	"fmt"
+	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
+	"time"
 
 	"github.com/AdrianSilaghi/terraform-provider-danubedata/internal/client"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -15,10 +17,11 @@ import (
 
 type kafkaSchemaRegistryResource struct{ client *client.Client }
 type kafkaSchemaRegistryModel struct {
-	ID      types.String `tfsdk:"id"`
-	QueueID types.String `tfsdk:"queue_id"`
-	Status  types.String `tfsdk:"status"`
-	URL     types.String `tfsdk:"url"`
+	ID       types.String   `tfsdk:"id"`
+	QueueID  types.String   `tfsdk:"queue_id"`
+	Status   types.String   `tfsdk:"status"`
+	URL      types.String   `tfsdk:"url"`
+	Timeouts timeouts.Value `tfsdk:"timeouts"`
 }
 
 func NewKafkaSchemaRegistryResource() resource.Resource { return &kafkaSchemaRegistryResource{} }
@@ -31,7 +34,7 @@ func (r *kafkaSchemaRegistryResource) Schema(ctx context.Context, req resource.S
 		"id":       schema.StringAttribute{Computed: true, Description: "UUID of the parent Kafka queue instance."},
 		"status":   schema.StringAttribute{Computed: true, Description: "Last observed provisioning, ready, or error status."},
 		"url":      schema.StringAttribute{Computed: true, Description: "Registry HTTPS endpoint."},
-	}}
+	}, Blocks: timeoutBlocks(ctx, timeouts.Opts{Create: true})}
 }
 func (r *kafkaSchemaRegistryResource) Configure(ctx context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	if req.ProviderData == nil {
@@ -55,6 +58,8 @@ func (r *kafkaSchemaRegistryResource) Create(ctx context.Context, req resource.C
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	ctx, cancel := withTimeout(ctx, m.Timeouts.Create, 15*time.Minute, &resp.Diagnostics)
+	defer cancel()
 	d, err := r.client.EnableKafkaSchemaRegistry(ctx, m.QueueID.ValueString())
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to enable Kafka Schema Registry", err.Error())
@@ -91,7 +96,19 @@ func (r *kafkaSchemaRegistryResource) Read(ctx context.Context, req resource.Rea
 	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
 }
 func (r *kafkaSchemaRegistryResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	resp.Diagnostics.AddError("Unexpected Schema Registry update", "Changing queue_id requires replacement.")
+	// queue_id replaces the resource, so only the timeouts block gets here.
+	var m, old kafkaSchemaRegistryModel
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &m)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &old)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if !m.QueueID.Equal(old.QueueID) || m.Timeouts.Equal(old.Timeouts) {
+		resp.Diagnostics.AddError("Unexpected Schema Registry update", "Changing queue_id requires replacement.")
+		return
+	}
+	m.ID, m.Status, m.URL = old.ID, old.Status, old.URL
+	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
 }
 func (r *kafkaSchemaRegistryResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
 	var m kafkaSchemaRegistryModel

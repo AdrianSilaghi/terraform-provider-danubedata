@@ -17,6 +17,8 @@ type VpsVolume struct {
 	Name   string `json:"name"`
 	Size   int64  `json:"size_gb"`
 	Status string `json:"status"`
+	// Why the last resize failed; the volume goes back to "attached" then.
+	FailureReason string `json:"failure_reason"`
 }
 
 func (c *Client) vpsVolume(ctx context.Context, method, parent, id string, body any) (*VpsVolume, error) {
@@ -63,7 +65,7 @@ func (c *Client) DeleteVpsVolume(ctx context.Context, parent, id string) error {
 
 // A zero target size waits for confirmed absence after deletion.
 func (c *Client) WaitVpsVolume(ctx context.Context, parent, id string, size int64) (*VpsVolume, error) {
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Minute)
+	ctx, cancel := waitContext(ctx, 30*time.Minute)
 	defer cancel()
 	for {
 		v, err := c.ReadVpsVolume(ctx, parent, id)
@@ -79,10 +81,14 @@ func (c *Client) WaitVpsVolume(ctx context.Context, parent, id string, size int6
 		if size > 0 && v.Status == "attached" && v.Size == size {
 			return v, nil
 		}
+		// An accepted resize is "resizing" until its job ends, so "attached" at another size is a failure.
+		if size > 0 && v.Status == "attached" && v.FailureReason != "" {
+			return nil, fmt.Errorf("volume %s is still %d GB: %s", id, v.Size, v.FailureReason)
+		}
 		select {
 		case <-ctx.Done():
 			return nil, ctx.Err()
-		case <-time.After(5 * time.Second):
+		case <-time.After(pollInterval):
 		}
 	}
 }
