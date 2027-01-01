@@ -5,10 +5,8 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -99,12 +97,6 @@ func (c *Client) send(ctx context.Context, method, path, key string, payload []b
 
 	repeatable := method == http.MethodGet || key != ""
 	lost := func(err error) error {
-		// A host that does not resolve is most likely a mistyped base_url; only a wait, which has
-		// already reached it, keeps trying.
-		var dns *net.DNSError
-		if errors.As(err, &dns) && dns.IsNotFound && !isPolling(ctx) {
-			return err
-		}
 		if repeatable && ctx.Err() == nil {
 			return &retryable{err: err}
 		}

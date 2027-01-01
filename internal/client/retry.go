@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -62,7 +63,10 @@ func withRetries(ctx context.Context, attempt func() error) error {
 		}
 		wait := max(delay, again.after)
 		_, bounded := ctx.Deadline()
-		exhausted := n >= maxAttempts
+		// A host that does not resolve at the first try is most likely a mistyped base_url. Later on the
+		// network has dropped, and giving up would lose the answer of a create.
+		var dns *net.DNSError
+		exhausted := n >= maxAttempts || (n == 1 && errors.As(again.err, &dns) && dns.IsNotFound)
 		if isPolling(ctx) {
 			exhausted = time.Since(started) >= outagePauses*RetryDelay
 		}

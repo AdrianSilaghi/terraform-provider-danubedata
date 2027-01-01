@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -116,6 +117,32 @@ type unresolved struct{ calls int }
 func (u *unresolved) RoundTrip(*http.Request) (*http.Response, error) {
 	u.calls++
 	return nil, &net.DNSError{Err: "no such host", Name: "api.invalid", IsNotFound: true}
+}
+
+// answers fails each call with the next error, then answers 200.
+type answers struct {
+	errs  []error
+	calls int
+}
+
+func (a *answers) RoundTrip(*http.Request) (*http.Response, error) {
+	a.calls++
+	if a.calls <= len(a.errs) {
+		return nil, a.errs[a.calls-1]
+	}
+	return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{}`))}, nil
+}
+
+// The network drops after a request went out: the retry cannot resolve the host until it is back.
+func TestHostLostAfterTheFirstAttemptIsRetried(t *testing.T) {
+	for _, method := range []string{"GET", "POST"} {
+		network := &answers{errs: []error{errors.New("connection reset"), &net.DNSError{Err: "no such host", Name: "api.invalid", IsNotFound: true}}}
+		c := New(Config{BaseURL: "http://api.invalid", APIToken: "x"})
+		c.httpClient.Transport = network
+		if err := c.doRequest(context.Background(), method, "/queue", nil, nil); err != nil || network.calls != 3 {
+			t.Errorf("%s: err=%v calls=%d", method, err, network.calls)
+		}
+	}
 }
 
 func TestOutages(t *testing.T) {

@@ -103,7 +103,7 @@ func refuseOrphaningProtected(ctx context.Context, req resource.ModifyPlanReques
 	}
 	if on {
 		resp.Diagnostics.AddError("Delete protection is on",
-			"This plan replaces "+current.ValueString()+", which is protected, and would first delete what depends on it. Nothing was changed. Turn delete protection off first: drop the change that replaces it (or run `terraform untaint` if it is tainted), apply delete_protection = false, then run this again.")
+			"This plan replaces "+current.ValueString()+", or moves this resource to a parent that does not exist yet. "+current.ValueString()+" is protected, so nothing was changed. Turn delete protection off first: drop the change that replaces it (or run `terraform untaint` if it is tainted), apply delete_protection = false, then run this again.")
 	}
 }
 
