@@ -13,6 +13,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -454,13 +455,7 @@ func (r *DatabaseResource) Read(ctx context.Context, req resource.ReadRequest, r
 		return
 	}
 
-	r.mapDatabaseToState(database, &data)
-	if database.DeleteAfter != nil {
-		// Credentials are refused while it is held. Those in state are right again after a restore.
-		warnDeletedAwaitingErasure(&resp.Diagnostics, "Database", "database", database.Name, database.ID, *database.DeleteAfter)
-	} else {
-		r.fetchDatabaseCredentials(ctx, database.ID, &data)
-	}
+	r.refreshDatabase(ctx, database, &data, data, &resp.Diagnostics)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
@@ -603,8 +598,7 @@ func (r *DatabaseResource) Update(ctx context.Context, req resource.UpdateReques
 			return
 		}
 
-		r.mapDatabaseToState(database, &data)
-		r.fetchDatabaseCredentials(ctx, database.ID, &data)
+		r.refreshDatabase(ctx, database, &data, state, &resp.Diagnostics)
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -769,6 +763,18 @@ func databaseNeedsStorageGrow(planned types.Int64, actualGB int) (int, bool) {
 	}
 
 	return target, true
+}
+
+// refreshDatabase maps a GET answer into data. A held database keeps the credentials of prior: the API
+// refuses them until it is restored, and the GET answer itself carries no username.
+func (r *DatabaseResource) refreshDatabase(ctx context.Context, database *client.DatabaseInstance, data *DatabaseResourceModel, prior DatabaseResourceModel, diags *diag.Diagnostics) {
+	r.mapDatabaseToState(database, data)
+	if database.DeleteAfter == nil {
+		r.fetchDatabaseCredentials(ctx, database.ID, data)
+		return
+	}
+	data.Username, data.Password, data.ConnectionInfo = prior.Username, prior.Password, prior.ConnectionInfo
+	warnDeletedAwaitingErasure(diags, "Database", "database", database.Name, database.ID, *database.DeleteAfter)
 }
 
 // fetchDatabaseCredentials populates username, password, and connection_info from the API.
