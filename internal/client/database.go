@@ -56,6 +56,8 @@ type DatabaseInstance struct {
 	CanBeStopped              bool                            `json:"can_be_stopped"`
 	CanBeDestroyed            bool                            `json:"can_be_destroyed"`
 	DeleteProtection          *bool                           `json:"delete_protection"`
+	// Set while a delete is waiting to be erased.
+	DeleteAfter *string `json:"delete_after"`
 }
 
 // CreateDatabaseRequest represents a request to create a database instance
@@ -143,9 +145,10 @@ func (c *Client) UpdateDatabase(ctx context.Context, id string, req UpdateDataba
 	return &resp.Instance, nil
 }
 
-// DeleteDatabase deletes a database instance
+// DeleteDatabase deletes a database instance. permanent=true skips the delete recovery window: destroy waits
+// for a 404 and may recreate under the same name, which a held delete would break.
 func (c *Client) DeleteDatabase(ctx context.Context, id string) error {
-	return c.doRequest(ctx, "DELETE", fmt.Sprintf("/database/%s", id), nil, nil)
+	return c.doRequest(ctx, "DELETE", fmt.Sprintf("/database/%s?permanent=true", id), nil, nil)
 }
 
 // StopDatabase stops a database instance

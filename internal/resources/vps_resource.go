@@ -451,6 +451,9 @@ func (r *VpsResource) Read(ctx context.Context, req resource.ReadRequest, resp *
 
 	r.mapVpsToState(vps, &data)
 	r.fetchVpsPassword(ctx, vps.ID, &data)
+	if vps.DeleteAfter != nil {
+		warnDeletedAwaitingErasure(&resp.Diagnostics, "VPS", "vps", vps.Name, vps.ID, *vps.DeleteAfter)
+	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
@@ -566,6 +569,13 @@ func (r *VpsResource) Update(ctx context.Context, req resource.UpdateRequest, re
 		}
 
 		r.mapVpsToState(vps, &data)
+		if vps.DeleteAfter != nil {
+			// The API refuses the password of a held VPS.
+			if data.Password.IsUnknown() {
+				data.Password = state.Password
+			}
+			warnDeletedAwaitingErasure(&resp.Diagnostics, "VPS", "vps", vps.Name, vps.ID, *vps.DeleteAfter)
+		}
 		r.fetchVpsPassword(ctx, vps.ID, &data)
 	}
 
