@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Destroying or replacing a `danubedata_database` or `danubedata_vps` sends `permanent=true`, so it erases at once where DanubeData's delete recovery window is on, and the name is free for a replacement. Earlier versions are already treated this way by the platform, and nothing changes where the window is off.
+
 ## [0.5.0] - 2027-01-02
 
 - Manage Kafka queues, SCRAM users and ACLs, and schema registry settings. Queue resources also support RabbitMQ. Kafka clusters support `broker_count`, in-place plan changes and automated snapshots.

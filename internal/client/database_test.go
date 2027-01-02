@@ -306,6 +306,9 @@ func TestClient_DeleteDatabase(t *testing.T) {
 		if r.URL.Path != "/database/db-123" {
 			t.Errorf("Path = %v, want /database/db-123", r.URL.Path)
 		}
+		if r.URL.RawQuery != "permanent=true" {
+			t.Errorf("Query = %v, want permanent=true", r.URL.RawQuery)
+		}
 
 		w.WriteHeader(http.StatusNoContent)
 	})

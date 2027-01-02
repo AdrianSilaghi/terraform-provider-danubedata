@@ -193,4 +193,4 @@ terraform import danubedata_vps.example 9f8c2d14-3b7a-4e51-9c6d-2a1f8e0b7c33
 
 ## Deletion
 
-Destroy requires `vps:delete` and project permission to delete the instance. If the API requires a running instance to be stopped, the provider stops it using `vps:write`, waits for it to stop, then retries deletion. If the stop is denied, an authorized operator can stop the instance and retry destroy. Delete attached volumes before destroying the VPS.
+Destroy requires `vps:delete` and project permission to delete the instance. If the API requires a running instance to be stopped, the provider stops it using `vps:write`, waits for it to stop, then retries deletion. If the stop is denied, an authorized operator can stop the instance and retry destroy. Delete attached volumes before destroying the VPS. The delete is permanent: the provider sends `permanent=true`, so it does not wait in the platform's delete recovery window and cannot be restored.

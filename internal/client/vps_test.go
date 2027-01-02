@@ -246,6 +246,9 @@ func TestClient_DeleteVps(t *testing.T) {
 		if r.URL.Path != "/vps/vps-123" {
 			t.Errorf("Path = %v, want /vps/vps-123", r.URL.Path)
 		}
+		if r.URL.RawQuery != "permanent=true" {
+			t.Errorf("Query = %v, want permanent=true", r.URL.RawQuery)
+		}
 
 		w.WriteHeader(http.StatusNoContent)
 	})

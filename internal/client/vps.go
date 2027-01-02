@@ -175,9 +175,10 @@ func (c *Client) UpdateVps(ctx context.Context, id string, req UpdateVpsRequest)
 	return &resp.Instance, nil
 }
 
-// DeleteVps deletes a VPS instance
+// DeleteVps deletes a VPS instance. permanent=true skips the delete recovery window: destroy waits
+// for a 404 and may recreate under the same name, which a held delete would break.
 func (c *Client) DeleteVps(ctx context.Context, id string) error {
-	return c.doRequest(ctx, "DELETE", fmt.Sprintf("/vps/%s", id), nil, nil)
+	return c.doRequest(ctx, "DELETE", fmt.Sprintf("/vps/%s?permanent=true", id), nil, nil)
 }
 
 // StartVps starts a VPS instance

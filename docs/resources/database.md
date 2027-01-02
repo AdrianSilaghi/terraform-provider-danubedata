@@ -166,4 +166,4 @@ terraform import danubedata_database.example 9f8c2d14-3b7a-4e51-9c6d-2a1f8e0b7c3
 
 ## Deletion
 
-A running database can be deleted directly. Destroy requires `database:delete` and project permission to delete the instance. If a kept backup is in progress, wait for it to finish and retry.
+A running database can be deleted directly. Destroy requires `database:delete` and project permission to delete the instance. If a kept backup is in progress, wait for it to finish and retry. The delete is permanent: the provider sends `permanent=true`, so it does not wait in the platform's delete recovery window and cannot be restored.
