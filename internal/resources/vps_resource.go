@@ -451,6 +451,9 @@ func (r *VpsResource) Read(ctx context.Context, req resource.ReadRequest, resp *
 
 	r.mapVpsToState(vps, &data)
 	r.fetchVpsPassword(ctx, vps.ID, &data)
+	if vps.DeleteAfter != nil {
+		warnDeletedAwaitingErasure(&resp.Diagnostics, "VPS", "vps", vps.Name, vps.ID, *vps.DeleteAfter)
+	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }

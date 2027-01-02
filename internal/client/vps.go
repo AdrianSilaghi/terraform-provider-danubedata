@@ -49,6 +49,8 @@ type VpsInstance struct {
 	CanBeRebooted             bool              `json:"can_be_rebooted"`
 	CanBeDestroyed            bool              `json:"can_be_destroyed"`
 	DeleteProtection          *bool             `json:"delete_protection"`
+	// Set while a delete is waiting to be erased.
+	DeleteAfter *string `json:"delete_after"`
 }
 
 // CreateVpsRequest represents a request to create a VPS

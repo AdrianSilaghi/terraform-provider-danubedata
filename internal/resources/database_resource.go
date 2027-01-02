@@ -455,7 +455,12 @@ func (r *DatabaseResource) Read(ctx context.Context, req resource.ReadRequest, r
 	}
 
 	r.mapDatabaseToState(database, &data)
-	r.fetchDatabaseCredentials(ctx, database.ID, &data)
+	if database.DeleteAfter != nil {
+		// Credentials are refused while it is held. Those in state are right again after a restore.
+		warnDeletedAwaitingErasure(&resp.Diagnostics, "Database", "database", database.Name, database.ID, *database.DeleteAfter)
+	} else {
+		r.fetchDatabaseCredentials(ctx, database.ID, &data)
+	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }

@@ -56,6 +56,8 @@ type DatabaseInstance struct {
 	CanBeStopped              bool                            `json:"can_be_stopped"`
 	CanBeDestroyed            bool                            `json:"can_be_destroyed"`
 	DeleteProtection          *bool                           `json:"delete_protection"`
+	// Set while a delete is waiting to be erased.
+	DeleteAfter *string `json:"delete_after"`
 }
 
 // CreateDatabaseRequest represents a request to create a database instance
